@@ -27,6 +27,11 @@ It is not affiliated with OpenAI.
   300 nodes.
 - **Streaming**: `streaming === true` → the plain code block (`children`)
   shows until the block arrives; then the widget appears.
+- **Failure note**: when a settled block is not valid JSON or breaks the
+  schema, the plain code block is shown with a small `role=status` line
+  naming the reason (e.g. `not valid JSON`). A render-time error is caught
+  by an error boundary and falls back to the code block. An unknown `type`
+  shows a muted "Unknown component: X" placeholder.
 - **Theme**: styles only use `--dsw-alias-*` / `--dsw-radius-*` /
   `--dsw-font-family` tokens, so light and dark mode follow the app.
 

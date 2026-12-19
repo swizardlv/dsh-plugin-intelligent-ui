@@ -20,6 +20,9 @@ React 组件——堆叠布局、数值、表格、条形、标签页、滑块�
 - **安全**：块**只是数据**——没有 `eval`、没有 `new Function`、没有脚本。未知 type 渲染占位符。
   上限：32 KiB 代码、深度 24、300 个节点。
 - **流式**：`streaming === true` 时显示普通代码块（`children`），块到达后出现组件。
+- **失败提示**：落定的块不是合法 JSON 或不符合 schema 时，显示普通代码块并附带一行
+  `role=status` 的原因（如 `not valid JSON`）。渲染期错误由 error boundary 捕获并回落到代码块。
+  未知 `type` 显示灰色的 "Unknown component: X" 占位。
 - **主题**：样式只用 `--dsw-alias-*` / `--dsw-radius-*` / `--dsw-font-family` token，自动跟随深色模式。
 
 ## 块语法
