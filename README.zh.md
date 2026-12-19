@@ -55,6 +55,8 @@ React 组件——堆叠布局、数值、表格、条形、标签页、滑块�
 | `Slider` | `label?`, `value`, `min?`, `max?`, `step?`, `name?` — 可交互 |
 | `Toggle` | `label`, `value?`, `name?` — 可交互 |
 | `Tabs` | `tabs: [{label, children}]`, `name?` — 可交互 |
+| `TextInput` | `label?`, `value?`, `placeholder?`, `name?` — 文本框，值绑到 `name` |
+| `Select` | `label?`, `options`（string 或 `{label, value}`）, `value?`, `name?` — 下拉框 |
 | `Button` | `label`, `action?` — 本地计数 / 动作按钮 |
 | `Each` | `of`, `as?`, `index?`, `children` — 对数组每项重复 children |
 | `List` | `items: (string \| {text, tone?})[]`, `ordered?` |
@@ -95,6 +97,16 @@ cookie、存储），CSP `default-src 'none'`（无网络）。iframe 里只有�
 你拖过的滑块、Js 组件的 `ui.state` 都读回上次的值。存在 `dsh-intelligent-ui:v1:<sessionId>`
 下（JSON object，每 session 最多 200 条，超了丢最老的）。存储失败（配额、隐私模式）会被吞掉——
 内存缓存照常工作。这是按浏览器、按会话的，不跨设备同步。
+
+### v0.9 —— 输入原语 + 安全加固
+
+- **`TextInput`** —— `{"type":"TextInput","name":"q","label":"关键词"}`：文本框，活值绑到
+  `name`（和 Slider 一样）——`{{ q }}`、`when`、`Each` 都能读。
+- **`Select`** —— 下拉框：`options` 是非空数组，元素是 string 或 `{label, value}`。
+- 两者加进 `NAMED_TYPES`（可以带 `name`），也加了校验。
+- **安全**：`__proto__` / `constructor` / `prototype` 绝不拷进表达式 scope，
+  也不能做 `name` / `as` / `index`（以前能通过 identifier 校验并改掉 scope 的原型）。
+  红队测试：`test/inputs-security.test.mjs`。
 
 ### v0.8 —— Chart + 流式图片预取
 
@@ -148,7 +160,7 @@ plugin_manager action: install_bundle target: /absolute/path/to/dsh-plugin-intel
 ## 开发
 
 ```
-npm test       # node --test — 126 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart
+npm test       # node --test — 138 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart、inputs-security
 npm run check  # 语法检查 + 测试
 ```
 

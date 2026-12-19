@@ -76,6 +76,13 @@ const SAMPLES = [
   { type: 'Chart', values: [1], labels: [{}] },
   { type: 'Chart', values: [1], max: -1 },
   { type: 'Chart', values: [1], height: 'tall' },
+  { type: 'TextInput', name: 'q', label: 'Search', placeholder: 'x', value: '' },
+  { type: 'TextInput', placeholder: {} },
+  { type: 'Select', name: 's', options: ['a', { label: 'B', value: 'b' }] },
+  { type: 'Select', options: [] },
+  { type: 'Select', options: [{ label: 'One' }] },
+  { type: 'Slider', name: '__proto__' },
+  { type: 'Each', of: '[1]', as: '__proto__', children: [] },
 ]
 
 test('host and client validators agree on every sample', () => {

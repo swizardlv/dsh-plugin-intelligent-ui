@@ -66,6 +66,8 @@ It is not affiliated with OpenAI.
 | `Slider` | `label?`, `value`, `min?`, `max?`, `step?`, `name?` — interactive |
 | `Toggle` | `label`, `value?`, `name?` — interactive |
 | `Tabs` | `tabs: [{label, children}]`, `name?` — interactive |
+| `TextInput` | `label?`, `value?`, `placeholder?`, `name?` — text field bound to `name` |
+| `Select` | `label?`, `options` (string or `{label, value}`), `value?`, `name?` — dropdown |
 | `Button` | `label`, `action?` — demo button with a local counter |
 | `Each` | `of`, `as?`, `index?`, `children` — repeat children for each array item |
 | `List` | `items: (string \| {text, tone?})[]`, `ordered?` |
@@ -113,6 +115,19 @@ value. Stored under `dsh-intelligent-ui:v1:<sessionId>` (JSON object, at most
 200 keys per session; oldest drop first). Storage failures (quota, private
 mode) are swallowed — the in-memory cache still works. This is per-browser
 and per-session; it is not synced between devices.
+
+### v0.9 — input primitives + security hardening
+
+- **`TextInput`** — `{"type":"TextInput","name":"q","label":"关键词"}`: a text field
+  whose live value binds to `name` (like a Slider's) — `{{ q }}`, `when`, `Each`
+  can all read it.
+- **`Select`** — a dropdown: `options` is a non-empty array of strings or
+  `{label, value}` objects.
+- Both join `NAMED_TYPES` (a `name` may be bound on them) and get validated.
+- **Security**: `__proto__` / `constructor` / `prototype` are never copied into the
+  expression scope and are rejected as a `name` / `as` / `index` (they used to pass
+  the identifier check and change the scope object's prototype). Red-team suite:
+  `test/inputs-security.test.mjs`.
 
 ### v0.8 — Chart + streaming image prefetch
 
@@ -174,7 +189,7 @@ Requires DSH `^0.3.0-rc.3` (`dsh.engines.dsh`).
 ## Development
 
 ```
-npm test     # node --test — 126 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart
+npm test     # node --test — 138 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart, inputs-security
 npm run check  # syntax check + tests
 ```
 

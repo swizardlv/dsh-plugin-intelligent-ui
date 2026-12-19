@@ -53,6 +53,8 @@ The root is one node object with a \`type\` field. Layout nodes carry
 - Slider {label?, value, min?, max?, step?, name?}: interactive
 - Toggle {label, value?, name?}: interactive checkbox
 - Tabs {tabs: [{label, children}], name?}: interactive tab strip
+- TextInput {label?, value?, placeholder?, name?}: a text field (its value binds to name like a Slider's)
+- Select {label?, options: (string | {label, value})[], value?, name?}: a dropdown
 - Each {of, as?, index?, children}: repeat children for each item of an array (see Expressions)
 - Button {label, action?}: without action, a demo button with a local counter.
   With an action, a click runs one of three allowed actions (exactly one key):
@@ -72,7 +74,7 @@ to add a small caption above the block.
 Expressions (v0.7). Any node may carry \`when: "<expr>"\` — the node is rendered only
 when the expression is truthy. Any string field may embed \`{{ expr }}\`. The root (or
 any node) may carry \`vars: {name: value}\` — a scope all descendants can read. A
-Slider / Toggle / Tabs may carry \`name: "n"\` to bind its live value into that scope
+Slider / Toggle / Tabs / TextInput / Select may carry \`name: "n"\` to bind its live value into that scope
 (Slider → number, Toggle → boolean, Tabs → index). \`Each {of: "<expr>", as?, index?,
 children}\` repeats its children for each item of an array. Expressions are a tiny
 data-only language: numbers, strings, true/false/null, a.b / a[0], + - * / %, == !=

@@ -19,14 +19,17 @@ export const TYPES = [
   'Stack', 'Row', 'Card', 'Heading', 'Text', 'Callout', 'Badge', 'Stat', 'KeyValue',
   'Table', 'Bar', 'Slider', 'Toggle', 'Tabs', 'Button',
   'List', 'Code', 'Progress', 'Accordion', 'Image', 'Js',
-  'Each', 'Chart',
+  'Each', 'Chart', 'TextInput', 'Select',
 ]
 
 /** A name an expression can bind: letters, digits, _ and $; not a leading digit. */
 export const IDENT_RE = /^[A-Za-z_$][A-Za-z0-9_$]*$/
 
+/** v0.9 — keys a scope object must never take from a block (prototype pollution). */
+export const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
 /** A node type that may carry a `name` (bind its interaction value into the scope). */
-export const NAMED_TYPES = ['Slider', 'Toggle', 'Tabs']
+export const NAMED_TYPES = ['Slider', 'Toggle', 'Tabs', 'TextInput', 'Select']
 
 /** Report an expression that does not parse; '' when it is fine (or absent). */
 export function exprProblem(v) {
@@ -143,6 +146,19 @@ export function validateTree(root) {
       if (typeof v !== 'string' || v.trim() === '') bad(path + '.action.' + known[0], 'must be a non-empty string')
       else if (v.length > 2000) bad(path + '.action.' + known[0], 'must be under 2000 characters')
     }
+    /* ---------------------------- v0.9 inputs ---------------------------- */
+    if (node.type === 'TextInput') {
+      if (node.placeholder !== undefined && !isText(node.placeholder)) bad(path + '.placeholder', 'must be a string or number')
+      if (node.value !== undefined && !isText(node.value)) bad(path + '.value', 'must be a string or number')
+    }
+    if (node.type === 'Select') {
+      if (!Array.isArray(node.options) || node.options.length === 0) bad(path + '.options', 'must be a non-empty array of strings or {label, value} objects')
+      else node.options.forEach((o, i) => {
+        if (isObject(o)) { if (!isText(o.value)) bad(path + '.options[' + i + '].value', 'must be a string or number'); if (o.label !== undefined && !isText(o.label)) bad(path + '.options[' + i + '].label', 'must be a string or number') }
+        else if (!isText(o)) bad(path + '.options[' + i + ']', 'must be a string or {label, value}')
+      })
+      if (node.value !== undefined && !isText(node.value)) bad(path + '.value', 'must be a string or number')
+    }
     /* ---------------------------- v0.8 Chart ---------------------------- */
     if (node.type === 'Chart') {
       if (!Array.isArray(node.values)) bad(path + '.values', 'must be an array of numbers')
@@ -162,15 +178,16 @@ export function validateTree(root) {
       if (p) bad(path + '.when', p)
     }
     if (node.name !== undefined) {
-      if (!NAMED_TYPES.includes(node.type)) bad(path + '.name', 'only a Slider, Toggle or Tabs node may carry a name')
+      if (!NAMED_TYPES.includes(node.type)) bad(path + '.name', 'only a Slider, Toggle, Tabs, TextInput or Select node may carry a name')
       else if (typeof node.name !== 'string' || !IDENT_RE.test(node.name)) bad(path + '.name', 'must be an identifier (letters, digits, _ or $)')
+      else if (DANGEROUS_KEYS.has(node.name)) bad(path + '.name', 'must not be __proto__, constructor or prototype')
     }
     if (node.vars !== undefined && !isObject(node.vars)) bad(path + '.vars', 'must be an object')
     if (node.type === 'Each') {
       if (node.of === undefined) bad(path + '.of', 'must be a non-empty expression string')
       else { const p = exprProblem(node.of); if (p) bad(path + '.of', p) }
-      if (node.as !== undefined && (typeof node.as !== 'string' || !IDENT_RE.test(node.as))) bad(path + '.as', 'must be an identifier (letters, digits, _ or $)')
-      if (node.index !== undefined && (typeof node.index !== 'string' || !IDENT_RE.test(node.index))) bad(path + '.index', 'must be an identifier (letters, digits, _ or $)')
+      if (node.as !== undefined && (typeof node.as !== 'string' || !IDENT_RE.test(node.as) || DANGEROUS_KEYS.has(node.as))) bad(path + '.as', 'must be an identifier (letters, digits, _ or $)')
+      if (node.index !== undefined && (typeof node.index !== 'string' || !IDENT_RE.test(node.index) || DANGEROUS_KEYS.has(node.index))) bad(path + '.index', 'must be an identifier (letters, digits, _ or $)')
     }
   }
   visit(root, '$', 0)

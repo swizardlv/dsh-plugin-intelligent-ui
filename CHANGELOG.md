@@ -3,6 +3,22 @@
 All notable changes to `@swizardlv/dsh-plugin-intelligent-ui`.
 Release notes for each tag are also on GitHub Releases.
 
+## v0.9.0 — 2026-12-19
+
+**Input primitives + security hardening.**
+
+- New node `TextInput {name?, label?, value?, placeholder?}` — a text field whose live
+  value binds to `name` like a Slider's (`{{ q }}`, `when`, `Each`).
+- New node `Select {name?, label?, options, value?}` — a dropdown; options are
+  strings or `{label, value}` objects; the chosen value binds to `name`.
+- `NAMED_TYPES` gains TextInput / Select; validation checks these shapes.
+- Security: `DANGEROUS_KEYS` (`__proto__`, `constructor`, `prototype`) are never copied
+  into the expression scope, and are rejected as a `name` / `as` / `index`.
+- New red-team suite `test/inputs-security.test.mjs` (proto pollution, deep
+  expressions, HTML-in-var, javascript: Image src).
+- Tests: 138 total.
+- Design: `docs/superpowers/specs/2026-12-19-intelligent-ui-v0.9-design.md`.
+
 ## v0.8.0 — 2026-12-19
 
 **Chart primitive + streaming image prefetch.**

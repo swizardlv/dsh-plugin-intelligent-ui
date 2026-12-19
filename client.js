@@ -35,6 +35,9 @@ window.__ModuleLoader__.load({
 
     const EXPR_LIMITS = { maxLength: 500, maxDepth: 20 }
 
+    /** v0.9 — keys a scope object must never take from a block (prototype pollution). */
+    const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
     /** Cut an expression into tokens. Throws a SyntaxError on a bad character. */
     function tokenizeExpr(src) {
       const out = []
@@ -306,7 +309,7 @@ window.__ModuleLoader__.load({
     }
 
     const IDENT_RE = /^[A-Za-z_$][A-Za-z0-9_$]*$/
-    const NAMED_TYPES = ['Slider', 'Toggle', 'Tabs']
+    const NAMED_TYPES = ['Slider', 'Toggle', 'Tabs', 'TextInput', 'Select']
 
     /** A plain object, not null and not an array. */
     function isObject(v) {
@@ -412,6 +415,19 @@ window.__ModuleLoader__.load({
           if (typeof v !== 'string' || v.trim() === '') bad(path + '.action.' + known[0], 'must be a non-empty string')
           else if (v.length > 2000) bad(path + '.action.' + known[0], 'must be under 2000 characters')
         }
+        /* -------------------------- v0.9 inputs -------------------------- */
+        if (node.type === 'TextInput') {
+          if (node.placeholder !== undefined && !isText(node.placeholder)) bad(path + '.placeholder', 'must be a string or number')
+          if (node.value !== undefined && !isText(node.value)) bad(path + '.value', 'must be a string or number')
+        }
+        if (node.type === 'Select') {
+          if (!Array.isArray(node.options) || node.options.length === 0) bad(path + '.options', 'must be a non-empty array of strings or {label, value} objects')
+          else node.options.forEach((o, i) => {
+            if (isObject(o)) { if (!isText(o.value)) bad(path + '.options[' + i + '].value', 'must be a string or number'); if (o.label !== undefined && !isText(o.label)) bad(path + '.options[' + i + '].label', 'must be a string or number') }
+            else if (!isText(o)) bad(path + '.options[' + i + ']', 'must be a string or {label, value}')
+          })
+          if (node.value !== undefined && !isText(node.value)) bad(path + '.value', 'must be a string or number')
+        }
         /* -------------------------- v0.8 Chart -------------------------- */
         if (node.type === 'Chart') {
           if (!Array.isArray(node.values)) bad(path + '.values', 'must be an array of numbers')
@@ -431,15 +447,16 @@ window.__ModuleLoader__.load({
           if (p) bad(path + '.when', p)
         }
         if (node.name !== undefined) {
-          if (!NAMED_TYPES.includes(node.type)) bad(path + '.name', 'only a Slider, Toggle or Tabs node may carry a name')
+          if (!NAMED_TYPES.includes(node.type)) bad(path + '.name', 'only a Slider, Toggle, Tabs, TextInput or Select node may carry a name')
           else if (typeof node.name !== 'string' || !IDENT_RE.test(node.name)) bad(path + '.name', 'must be an identifier (letters, digits, _ or $)')
+          else if (DANGEROUS_KEYS.has(node.name)) bad(path + '.name', 'must not be __proto__, constructor or prototype')
         }
         if (node.vars !== undefined && !isObject(node.vars)) bad(path + '.vars', 'must be an object')
         if (node.type === 'Each') {
           if (node.of === undefined) bad(path + '.of', 'must be a non-empty expression string')
           else { const p = exprProblem(node.of); if (p) bad(path + '.of', p) }
-          if (node.as !== undefined && (typeof node.as !== 'string' || !IDENT_RE.test(node.as))) bad(path + '.as', 'must be an identifier (letters, digits, _ or $)')
-          if (node.index !== undefined && (typeof node.index !== 'string' || !IDENT_RE.test(node.index))) bad(path + '.index', 'must be an identifier (letters, digits, _ or $)')
+          if (node.as !== undefined && (typeof node.as !== 'string' || !IDENT_RE.test(node.as) || DANGEROUS_KEYS.has(node.as))) bad(path + '.as', 'must be an identifier (letters, digits, _ or $)')
+          if (node.index !== undefined && (typeof node.index !== 'string' || !IDENT_RE.test(node.index) || DANGEROUS_KEYS.has(node.index))) bad(path + '.index', 'must be an identifier (letters, digits, _ or $)')
         }
       }
       visit(root, '$', 0)
@@ -669,6 +686,43 @@ window.__ModuleLoader__.load({
         h('input', { type: 'checkbox', checked: on, onChange: (e) => setOn(e.target.checked) }),
         toText(node.label))
     }
+    /** v0.9 — a text field: its value is bound to `name` like a Slider's. */
+    function TextInput({ node }) {
+      const [value, setValue] = useNamedOrCachedState(node, toText(node.value))
+      const label = toText(node.label)
+      const inputId = useId()
+      return h('label', { htmlFor: inputId, style: { ...box, display: 'flex', gap: '8px', alignItems: 'center', fontSize: '13px' } },
+        label ? h('span', { style: { color: C.sub } }, label) : null,
+        h('input', {
+          id: inputId, type: 'text', value: value === undefined || value === null ? '' : String(value),
+          placeholder: toText(node.placeholder), 'aria-label': label || 'text input',
+          onChange: (e) => setValue(e.target.value),
+          style: { fontFamily: FONT, fontSize: '13px', padding: '4px 8px', borderRadius: 'var(--dsw-radius-sm)',
+            border: '0.5px solid ' + C.line2, background: C.bg, color: C.text, minWidth: '8em' },
+        }))
+    }
+
+    /** v0.9 — a dropdown: options are strings or {label, value}; the chosen value binds to `name`. */
+    function Select({ node }) {
+      const raw = Array.isArray(node.options) ? node.options : []
+      const options = raw.map((o) => isObject(o)
+        ? { label: toText(o.label !== undefined ? o.label : o.value), value: toText(o.value !== undefined ? o.value : o.label) }
+        : { label: toText(o), value: toText(o) })
+      const fallback = node.value !== undefined ? toText(node.value) : (options[0] ? options[0].value : '')
+      const [value, setValue] = useNamedOrCachedState(node, fallback)
+      const label = toText(node.label)
+      const selectId = useId()
+      return h('label', { htmlFor: selectId, style: { ...box, display: 'flex', gap: '8px', alignItems: 'center', fontSize: '13px' } },
+        label ? h('span', { style: { color: C.sub } }, label) : null,
+        h('select', {
+          id: selectId, value: value === undefined || value === null ? '' : String(value),
+          'aria-label': label || 'select',
+          onChange: (e) => setValue(e.target.value),
+          style: { fontFamily: FONT, fontSize: '13px', padding: '4px 8px', borderRadius: 'var(--dsw-radius-sm)',
+            border: '0.5px solid ' + C.line2, background: C.bg, color: C.text },
+        }, options.map((o, i) => h('option', { key: i, value: o.value }, o.label))))
+    }
+
     function Tabs({ node, render }) {
       const tabs = (Array.isArray(node.tabs) ? node.tabs : []).filter(isObject)
       const [i, setI] = useNamedOrCachedState(node, 0)
@@ -1055,7 +1109,7 @@ window.__ModuleLoader__.load({
     function Each() { return null }
 
     const TYPES = { Stack, Row, Card, Heading, Text, Callout, Badge, Stat, KeyValue, Table, Bar, Slider, Toggle, Tabs, Button,
-      List, Code, Progress, Accordion, Image, Js, Each, Chart }
+      List, Code, Progress, Accordion, Image, Js, Each, Chart, TextInput, Select }
 
     /* ------------------------------------------------------------------ *
      *  v0.7 — the binding pass: `when`, `Each`, `{{ expr }}`               *
@@ -1066,7 +1120,7 @@ window.__ModuleLoader__.load({
       const out = {}
       const walk = (n) => {
         if (!isObject(n)) return
-        if (isObject(n.vars)) Object.assign(out, n.vars)
+        if (isObject(n.vars)) for (const k of Object.keys(n.vars)) if (!DANGEROUS_KEYS.has(k)) out[k] = n.vars[k]
         if (Array.isArray(n.children)) n.children.forEach(walk)
         if (Array.isArray(n.tabs)) n.tabs.forEach((t) => walk(t && { children: t.children }))
         if (Array.isArray(n.items)) n.items.forEach((it) => { if (isObject(it) && Array.isArray(it.children)) walk({ children: it.children }) })
@@ -1079,7 +1133,7 @@ window.__ModuleLoader__.load({
     function bindDeep(v, scope) {
       if (typeof v === 'string') return interpolate(v, scope)
       if (Array.isArray(v)) return v.map((x) => bindDeep(x, scope))
-      if (isObject(v)) { const o = {}; for (const k of Object.keys(v)) o[k] = bindDeep(v[k], scope); return o }
+      if (isObject(v)) { const o = {}; for (const k of Object.keys(v)) if (!DANGEROUS_KEYS.has(k)) o[k] = bindDeep(v[k], scope); return o }
       return v
     }
 
@@ -1113,8 +1167,8 @@ window.__ModuleLoader__.load({
         const out = []
         list.forEach((item, i) => {
           const inner = Object.assign({}, scope)
-          inner[asName] = item
-          inner[idxName] = i
+          if (!DANGEROUS_KEYS.has(asName)) inner[asName] = item
+          if (!DANGEROUS_KEYS.has(idxName)) inner[idxName] = i
           for (const c of (Array.isArray(node.children) ? node.children : [])) for (const b of bindNode(c, inner)) out.push(b)
         })
         return out
