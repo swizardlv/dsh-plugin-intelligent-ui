@@ -17,11 +17,15 @@ function loadClient() {
   assert.ok(def, 'client.js called window.__ModuleLoader__.load')
   assert.equal(def.id, '@swizardlv/dsh-plugin-intelligent-ui')
 
+  class Component { constructor(props) { this.props = props } }
+  Component.getDerivedStateFromError = undefined
   const react = {
     createElement: (type, props, ...children) => ({ type, props: props ?? {}, children }),
     Fragment: Symbol('Fragment'),
+    Component,
     useState: (v) => [v, () => {}],
     useMemo: (fn) => fn(),
+    useId: () => 'test-id',
   }
   return def.factory((id) => {
     if (id === 'react') return react
@@ -146,22 +150,25 @@ test('IntelligentUiFence falls back to children when streaming', () => {
   assert.equal(out, 'CHILD')
 })
 
-test('IntelligentUiFence falls back to children when the JSON is invalid', () => {
+test('IntelligentUiFence falls back to children plus a reason note when the JSON is invalid', () => {
   let captured
   const ctx = { slots: { inject: (_k, cb) => cb(), register: (_s, c) => { captured = c } } }
   mod.apply(ctx)
   const out = captured({ code: 'not json', streaming: false, children: 'CHILD' })
-  assert.equal(out, 'CHILD')
+  assert.equal(out.children[0], 'CHILD')
+  // the reason note tells the user why the block was not rendered
+  assert.equal(out.children[1].props.role, 'status')
 })
 
-test('IntelligentUiFence renders a valid tree as a React element', () => {
+test('IntelligentUiFence wraps a valid tree in an error boundary', () => {
   let captured
   const ctx = { slots: { inject: (_k, cb) => cb(), register: (_s, c) => { captured = c } } }
   mod.apply(ctx)
   const out = captured({ code: '{"type":"Heading","text":"hi"}', streaming: false, children: 'CHILD' })
   assert.notEqual(out, 'CHILD')
-  assert.equal(out.type, 'div')
-  // the rendered heading is the element returned by renderNode -> Heading
+  // The outer element is the class error boundary; its child is the padded div.
+  assert.equal(typeof out.type, 'function')
   const inner = out.children[0]
-  assert.equal(inner.type, mod.__test.TYPES.Heading)
+  assert.equal(inner.type, 'div')
+  assert.equal(inner.children[0].type, mod.__test.TYPES.Heading)
 })

@@ -8,7 +8,8 @@
  * tree parsed from the block's JSON body.
  *
  * While `streaming` is true the JSON is usually incomplete: show the plain
- * code block (`children`) instead. Any parse error also falls back to it.
+ * code block (`children`) instead. Any parse error also falls back to it,
+ * with a small note naming the reason.
  *
  * The block body is data only — this module never evaluates JavaScript.
  */
@@ -17,10 +18,10 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
-    const { useState, useMemo } = React
+    const { useState, useMemo, useId } = React
 
     /* ------------------------------------------------------------------ *
-     *  Schema: normalise a JSON component tree and collect problems.      *
+     *  Schema: validate a JSON component tree and collect problems.       *
      * ------------------------------------------------------------------ */
 
     /** Limits keep a malformed or hostile block from locking up the chat. */
@@ -33,38 +34,53 @@ window.__ModuleLoader__.load({
       return v !== null && typeof v === 'object' && !Array.isArray(v)
     }
 
+    /** A scalar a model can put where a text is expected: string or number. */
+    function isText(v) {
+      return typeof v === 'string' || typeof v === 'number'
+    }
+
+    /** Coerce a text-ish value; objects and arrays become ''. */
+    function toText(v) {
+      return isText(v) ? String(v) : ''
+    }
+
     /**
      * Check one node recursively; returns a list of human-readable problems.
-     * An empty list means the tree is renderable.
+     * An empty list means the tree is renderable. The shape checks keep a
+     * schema-valid tree from throwing later during React's render (which the
+     * fence layer could not catch).
      */
     function validateTree(root) {
       const problems = []
       let count = 0
+      const bad = (path, why) => { if (problems.length < 20) problems.push(path + ': ' + why) }
       const visit = (node, path, depth) => {
-        if (depth > LIMITS.maxDepth) { problems.push(path + ': depth exceeds ' + LIMITS.maxDepth); return }
+        if (depth > LIMITS.maxDepth) { bad(path, 'depth exceeds ' + LIMITS.maxDepth); return }
         count += 1
-        if (count > LIMITS.maxNodes) { problems.push(path + ': node count exceeds ' + LIMITS.maxNodes); return }
-        if (!isObject(node)) { problems.push(path + ': node must be an object'); return }
-        if (typeof node.type !== 'string' || node.type === '') { problems.push(path + ': node.type must be a non-empty string'); return }
+        if (count > LIMITS.maxNodes) { bad(path, 'node count exceeds ' + LIMITS.maxNodes); return }
+        if (!isObject(node)) { bad(path, 'node must be an object'); return }
+        if (typeof node.type !== 'string' || node.type === '') { bad(path, 'node.type must be a non-empty string'); return }
         if (node.children !== undefined) {
-          if (!Array.isArray(node.children)) problems.push(path + '.children: must be an array')
+          if (!Array.isArray(node.children)) bad(path + '.children', 'must be an array')
           else node.children.forEach((c, i) => visit(c, path + '.children[' + i + ']', depth + 1))
         }
-        if (node.tone !== undefined && !TONES.has(node.tone)) problems.push(path + '.tone: must be one of info, ok, warn, err')
+        if (node.tone !== undefined && !TONES.has(node.tone)) bad(path + '.tone', 'must be one of info, ok, warn, err')
+        if (node.text !== undefined && !isText(node.text)) bad(path + '.text', 'must be a string or number')
+        if (node.title !== undefined && !isText(node.title)) bad(path + '.title', 'must be a string or number')
+        if (node.label !== undefined && !isText(node.label)) bad(path + '.label', 'must be a string or number')
+        if (node.type === 'Tabs') {
+          if (!Array.isArray(node.tabs)) { bad(path + '.tabs', 'must be an array'); return }
+          node.tabs.forEach((t, i) => {
+            const tp = path + '.tabs[' + i + ']'
+            if (!isObject(t)) { bad(tp, 'tab must be an object'); return }
+            if (!isText(t.label)) bad(tp + '.label', 'must be a string or number')
+            if (!Array.isArray(t.children)) bad(tp + '.children', 'must be an array')
+            else t.children.forEach((c, j) => visit(c, tp + '.children[' + j + ']', depth + 1))
+          })
+        }
       }
       visit(root, '$', 0)
       return problems
-    }
-
-    /**
-     * Depth-first count of nodes in a tree (stops early past the limit).
-     * Used as a cheap guard before walking a potentially large block.
-     */
-    function countNodes(node) {
-      if (!isObject(node)) return 0
-      let n = 1
-      if (Array.isArray(node.children)) for (const c of node.children) n += countNodes(c)
-      return n
     }
 
     /**
@@ -72,14 +88,13 @@ window.__ModuleLoader__.load({
      * @returns {{ok: true, tree: object} | {ok: false, reason: string}}
      */
     function parseTree(code) {
-      if (typeof code !== 'string') return { ok: false, reason: 'empty' }
-      if (code.length > LIMITS.maxCodeBytes) return { ok: false, reason: 'too large' }
+      if (typeof code !== 'string' || code.trim() === '') return { ok: false, reason: 'empty block' }
+      if (code.length > LIMITS.maxCodeBytes) return { ok: false, reason: 'block is too large (over 32 KiB)' }
       let value
-      try { value = JSON.parse(code) } catch (e) { return { ok: false, reason: 'invalid JSON' } }
-      if (!isObject(value) || typeof value.type !== 'string') return { ok: false, reason: 'missing type' }
+      try { value = JSON.parse(code) } catch (e) { return { ok: false, reason: 'not valid JSON' } }
+      if (!isObject(value) || typeof value.type !== 'string') return { ok: false, reason: 'missing a root "type"' }
       const problems = validateTree(value)
       if (problems.length) return { ok: false, reason: problems[0] }
-      if (countNodes(value) > LIMITS.maxNodes) return { ok: false, reason: 'too many nodes' }
       return { ok: true, tree: value }
     }
 
@@ -95,17 +110,22 @@ window.__ModuleLoader__.load({
       bg2: 'var(--dsw-alias-bg-layer-2)',
       line: 'var(--dsw-alias-border-l1)',
       line2: 'var(--dsw-alias-border-l2)',
-      brand: 'var(--dsw-alias-brand-primary)',
+      accent: 'var(--dsw-alias-link)',
       ok: 'var(--dsw-alias-state-success-primary)',
       warn: 'var(--dsw-alias-state-warn-primary)',
       err: 'var(--dsw-alias-state-error-primary)',
     }
-    const R = 'var(--dsw-radius-md)'
     const FONT = 'var(--dsw-font-family)'
 
-    /** Tone → a colour the theme defines. */
+    /** Tone → a colour the theme defines; the plain `info` tone uses the link accent. */
     function toneColor(tone) {
-      return tone === 'ok' ? C.ok : tone === 'warn' ? C.warn : tone === 'err' ? C.err : C.brand
+      return tone === 'ok' ? C.ok : tone === 'warn' ? C.warn : tone === 'err' ? C.err : C.accent
+    }
+
+    /** A finite number, or the fallback. */
+    function num(v, fallback) {
+      const n = Number(v)
+      return Number.isFinite(n) ? n : fallback
     }
 
     /* ------------------------------------------------------------------ *
@@ -114,46 +134,50 @@ window.__ModuleLoader__.load({
 
     const box = { fontFamily: FONT, color: C.text, boxSizing: 'border-box' }
 
+    /** Render a `children` array: each child through renderNode. */
+    function kids(node, render) {
+      const list = Array.isArray(node.children) ? node.children : []
+      return list.map((c, i) => h(React.Fragment, { key: i }, render(c)))
+    }
+
     function Stack({ node, render }) {
-      return h('div', { style: { ...box, display: 'flex', flexDirection: 'column', gap: (node.gap ?? 8) + 'px' } },
-        (node.children || []).map((c, i) => h(React.Fragment, { key: i }, render(c))))
+      return h('div', { style: { ...box, display: 'flex', flexDirection: 'column', gap: num(node.gap, 8) + 'px' } }, kids(node, render))
     }
     function Row({ node, render }) {
-      return h('div', { style: { ...box, display: 'flex', flexDirection: 'row', gap: (node.gap ?? 8) + 'px', alignItems: 'center', flexWrap: 'wrap' } },
-        (node.children || []).map((c, i) => h(React.Fragment, { key: i }, render(c))))
+      return h('div', { style: { ...box, display: 'flex', flexDirection: 'row', gap: num(node.gap, 8) + 'px', alignItems: 'center', flexWrap: 'wrap' } }, kids(node, render))
     }
     function Card({ node, render }) {
       return h('div', {
         style: { border: '0.5px solid ' + C.line2, borderRadius: 'var(--dsw-radius-lg)', background: C.bg, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: '8px' },
       },
-        node.title ? h('div', { style: { fontSize: '15px', fontWeight: 500 } }, node.title) : null,
-        (node.children || []).map((c, i) => h(React.Fragment, { key: i }, render(c))))
+        node.title ? h('div', { style: { fontSize: '15px', fontWeight: 500 } }, toText(node.title)) : null,
+        kids(node, render))
     }
     function Heading({ node }) {
       const size = node.level === 3 ? 16 : node.level === 2 ? 18 : 20
-      return h('div', { style: { ...box, fontSize: size + 'px', fontWeight: 600, lineHeight: 1.4 } }, node.text ?? '')
+      return h('div', { style: { ...box, fontSize: size + 'px', fontWeight: 600, lineHeight: 1.4 } }, toText(node.text))
     }
     function Text({ node }) {
-      return h('div', { style: { ...box, fontSize: '13px', lineHeight: 1.6, color: C.sub } }, node.text ?? '')
+      return h('div', { style: { ...box, fontSize: '13px', lineHeight: 1.6, color: C.sub } }, toText(node.text))
     }
     function Callout({ node }) {
-      const c = toneColor(node.tone)
-      return h('div', { style: { borderLeft: '3px solid ' + c, background: C.bg2, borderRadius: '0 6px 6px 0', padding: '8px 12px', fontSize: '13px', lineHeight: 1.6, color: C.text } }, node.text ?? '')
+      return h('div', { style: { borderLeft: '3px solid ' + toneColor(node.tone), background: C.bg2, borderRadius: '0 var(--dsw-radius-sm) var(--dsw-radius-sm) 0', padding: '8px 12px', fontSize: '13px', lineHeight: 1.6, color: C.text } }, toText(node.text))
     }
     function Badge({ node }) {
-      return h('span', { style: { display: 'inline-block', fontSize: '12px', lineHeight: 1.5, padding: '1px 8px', borderRadius: '999px', border: '0.5px solid ' + toneColor(node.tone), color: toneColor(node.tone) } }, node.text ?? '')
+      const c = toneColor(node.tone)
+      return h('span', { style: { display: 'inline-block', fontSize: '12px', lineHeight: 1.5, padding: '1px 8px', borderRadius: '999px', border: '0.5px solid ' + c, color: c } }, toText(node.text))
     }
     function Stat({ node }) {
       return h('div', { style: { ...box } },
-        h('div', { style: { fontSize: '22px', fontWeight: 600, lineHeight: 1.3 } }, String(node.value ?? '')),
-        h('div', { style: { fontSize: '12px', color: C.sub } }, node.label ?? ''))
+        h('div', { style: { fontSize: '22px', fontWeight: 600, lineHeight: 1.3 } }, toText(node.value)),
+        h('div', { style: { fontSize: '12px', color: C.sub } }, toText(node.label)))
     }
     function KeyValue({ node }) {
       const items = Array.isArray(node.items) ? node.items : []
       return h('dl', { style: { ...box, margin: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: '16px', rowGap: '4px', fontSize: '13px' } },
         items.map((it, i) => h(React.Fragment, { key: i },
-          h('dt', { style: { color: C.sub } }, it.k ?? ''),
-          h('dd', { style: { margin: 0 } }, String(it.v ?? '')))))
+          h('dt', { style: { color: C.sub } }, toText(it && it.k)),
+          h('dd', { style: { margin: 0 } }, toText(it && it.v)))))
     }
     function Table({ node }) {
       const cols = Array.isArray(node.columns) ? node.columns : []
@@ -161,76 +185,105 @@ window.__ModuleLoader__.load({
       return h('div', { style: { ...box, overflowX: 'auto' } },
         h('table', { style: { borderCollapse: 'collapse', fontSize: '13px', minWidth: '100%' } },
           cols.length ? h('thead', null, h('tr', null, cols.map((c, i) =>
-            h('th', { key: i, style: { textAlign: 'left', padding: '6px 10px', borderBottom: '1px solid ' + C.line2, color: C.sub, fontWeight: 500 } }, c)))) : null,
+            h('th', { key: i, style: { textAlign: 'left', padding: '6px 10px', borderBottom: '1px solid ' + C.line2, color: C.sub, fontWeight: 500 } }, toText(c))))) : null,
           h('tbody', null, rows.map((r, i) => h('tr', { key: i },
             (Array.isArray(r) ? r : [r]).map((cell, j) =>
-              h('td', { key: j, style: { padding: '6px 10px', borderBottom: '0.5px solid ' + C.line } }, String(cell ?? ''))))))))
+              h('td', { key: j, style: { padding: '6px 10px', borderBottom: '0.5px solid ' + C.line } }, toText(cell))))))))
     }
     function Bar({ node }) {
-      const max = Number(node.max) > 0 ? Number(node.max) : Math.max(1, Number(node.value) || 1)
-      const pct = Math.max(0, Math.min(1, (Number(node.value) || 0) / max)) * 100
+      const value = num(node.value, 0)
+      const max = num(node.max, 0) > 0 ? num(node.max, 0) : Math.max(1, value)
+      const pct = Math.max(0, Math.min(1, value / max)) * 100
       return h('div', { style: { ...box, display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px' } },
-        node.label ? h('span', { style: { minWidth: '5em', color: C.sub } }, node.label) : null,
+        node.label ? h('span', { style: { minWidth: '5em', color: C.sub } }, toText(node.label)) : null,
         h('div', { style: { flex: 1, height: '10px', borderRadius: '5px', background: C.bg2, overflow: 'hidden' } },
-          h('div', { style: { width: pct + '%', height: '100%', borderRadius: '5px', background: C.brand } })),
-        h('span', { style: { fontVariantNumeric: 'tabular-nums' } }, String(node.value ?? '')))
+          h('div', { style: { width: pct + '%', height: '100%', borderRadius: '5px', background: C.accent } })),
+        h('span', { style: { fontVariantNumeric: 'tabular-nums' } }, toText(node.value)))
     }
     function Slider({ node }) {
-      const [value, setValue] = useState(typeof node.value === 'number' ? node.value : Number(node.value) || 0)
-      return h('label', { style: { ...box, display: 'flex', gap: '10px', alignItems: 'center', fontSize: '13px' } },
-        node.label ? h('span', { style: { color: C.sub } }, node.label) : null,
-        h('input', { type: 'range', min: node.min ?? 0, max: node.max ?? 100, step: node.step ?? 1, value,
+      const [value, setValue] = useState(num(node.value, 0))
+      const label = toText(node.label)
+      const step = num(node.step, 1) > 0 ? num(node.step, 1) : 1
+      return h('label', { style: { ...box, display: 'flex', gap: '10px', alignItems: 'center', fontSize: '13px', cursor: 'pointer' } },
+        label ? h('span', { style: { color: C.sub } }, label) : null,
+        h('input', { type: 'range', min: num(node.min, 0), max: num(node.max, 100), step, value,
+          'aria-label': label || 'value', 'aria-valuetext': String(value),
           onChange: (e) => setValue(Number(e.target.value)) }),
-        h('span', { style: { minWidth: '3em', fontVariantNumeric: 'tabular-nums' } }, value))
+        h('span', { style: { minWidth: '3em', fontVariantNumeric: 'tabular-nums' }, 'aria-hidden': true }, String(value)))
     }
     function Toggle({ node }) {
       const [on, setOn] = useState(Boolean(node.value))
       return h('label', { style: { ...box, display: 'flex', gap: '8px', alignItems: 'center', fontSize: '13px', cursor: 'pointer' } },
         h('input', { type: 'checkbox', checked: on, onChange: (e) => setOn(e.target.checked) }),
-        node.label ?? '')
+        toText(node.label))
     }
     function Tabs({ node, render }) {
-      const tabs = Array.isArray(node.tabs) ? node.tabs : []
+      const tabs = (Array.isArray(node.tabs) ? node.tabs : []).filter(isObject)
       const [i, setI] = useState(0)
-      const cur = tabs[Math.min(i, tabs.length - 1)]
+      const selected = Math.min(i, Math.max(0, tabs.length - 1))
+      const cur = tabs[selected]
+      const baseId = useId()
+      if (tabs.length === 0) return null
+      const tabId = (j) => baseId + '-tab-' + j
+      const panelId = baseId + '-panel'
       return h('div', { style: { ...box } },
         h('div', { role: 'tablist', style: { display: 'flex', gap: '4px', borderBottom: '1px solid ' + C.line2, marginBottom: '8px' } },
-          tabs.map((t, j) => h('button', { key: j, type: 'button', role: 'tab', 'aria-selected': j === i,
+          tabs.map((t, j) => h('button', { key: j, id: tabId(j), type: 'button', role: 'tab',
+            'aria-selected': j === selected, 'aria-controls': panelId, tabIndex: j === selected ? 0 : -1,
             onClick: () => setI(j),
+            onKeyDown: (e) => {
+              if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
+              e.preventDefault()
+              const next = (selected + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length
+              setI(next)
+              const el = e.currentTarget && e.currentTarget.parentElement && e.currentTarget.parentElement.children[next]
+              if (el && el.focus) el.focus()
+            },
             style: { padding: '4px 10px', fontSize: '13px', border: 'none', background: 'transparent', cursor: 'pointer',
-              color: j === i ? C.text : C.sub, fontWeight: j === i ? 600 : 400,
-              borderBottom: j === i ? '2px solid ' + C.brand : '2px solid transparent' } }, t.label ?? ''))),
-        cur ? h('div', null, (cur.children || []).map((c, k) => h(React.Fragment, { key: k }, render(c)))) : null)
+              color: j === selected ? C.text : C.sub, fontWeight: j === selected ? 600 : 400,
+              borderBottom: j === selected ? '2px solid ' + C.accent : '2px solid transparent' } }, toText(t.label)))),
+        cur ? h('div', { role: 'tabpanel', id: panelId, 'aria-labelledby': tabId(selected) },
+          (Array.isArray(cur.children) ? cur.children : []).map((c, k) => h(React.Fragment, { key: k }, render(c)))) : null)
     }
     function Button({ node }) {
       const [n, setN] = useState(0)
       return h('button', { type: 'button', onClick: () => setN(n + 1),
-        style: { fontFamily: FONT, fontSize: '13px', padding: '5px 12px', borderRadius: R, cursor: 'pointer',
+        style: { fontFamily: FONT, fontSize: '13px', padding: '5px 12px', borderRadius: 'var(--dsw-radius-md)', cursor: 'pointer',
           border: '0.5px solid ' + C.line2, background: C.bg, color: C.text } },
-      (node.label ?? 'Button') + (n > 0 ? ' ×' + n : ''))
+      toText(node.label) || 'Button', n > 0 ? ' ×' + n : '')
     }
 
     const TYPES = { Stack, Row, Card, Heading, Text, Callout, Badge, Stat, KeyValue, Table, Bar, Slider, Toggle, Tabs, Button }
 
-    /** Render one node (or an unknown-type placeholder, without throwing). */
+    /** Render one node (an unknown type shows a small muted placeholder, never a crash). */
     function renderNode(node) {
       const Cmp = TYPES[node.type]
       if (!Cmp) {
-        return h('div', { style: { fontSize: '12px', color: C.dim } }, '[intelligent-ui: unknown ' + node.type + ']')
+        return h('span', { 'data-intelligent-ui': 'unknown', style: { display: 'inline-block', fontSize: '12px', color: C.dim } },
+          'Unknown component: ' + node.type)
       }
       return h(Cmp, { node, render: renderNode })
+    }
+
+    /** Catches a render-time error from a malformed tree and falls back to the code block. */
+    class FenceErrorBoundary extends React.Component {
+      constructor(props) { super(props); this.state = { failed: false } }
+      static getDerivedStateFromError() { return { failed: true } }
+      render() { return this.state.failed ? this.props.fallback : this.props.children }
     }
 
     /** The fence layer component: parse, then render; fall back to the plain code block. */
     function IntelligentUiFence(props) {
       const { code, streaming, children } = props
       const parsed = useMemo(() => (streaming ? null : parseTree(code)), [code, streaming])
-      if (parsed === null || !parsed.ok) return children
-      try {
-        return h('div', { style: { padding: '8px 0' } }, renderNode(parsed.tree))
-      } catch (e) {
-        return children
+      if (streaming || parsed === null) return children
+      if (!parsed.ok) {
+        return h(React.Fragment, null, children,
+          h('div', { role: 'status', style: { fontSize: '12px', color: C.dim, marginTop: '4px' } },
+            'intelligent-ui: could not render this block — ' + parsed.reason))
       }
+      return h(FenceErrorBoundary, { fallback: children },
+        h('div', { style: { padding: '8px 0' } }, renderNode(parsed.tree)))
     }
 
     return {
@@ -243,7 +296,7 @@ window.__ModuleLoader__.load({
         }, IntelligentUiFence))
       },
       // Exposed for unit tests only; not part of the plugin contract.
-      __test: { parseTree, validateTree, countNodes, LIMITS, TYPES },
+      __test: { parseTree, validateTree, LIMITS, TYPES },
     }
   },
 })

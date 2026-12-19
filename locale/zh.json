@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Intelligent UI 组件块",
-    "description": "把 ```intelligent-ui 代码块（JSON 组件树）渲染成回答里的可交互 React 组件：布局、文本、数据和交互原语；流式过程中回落到普通代码块。",
+    "description": "把 intelligent-ui 代码块（JSON 组件树）渲染成回答里的可交互 React 组件：布局、文本、数据和交互原语；流式过程中回落到普通代码块。",
     "detail": "docs/DETAIL.zh.md"
   }
 }

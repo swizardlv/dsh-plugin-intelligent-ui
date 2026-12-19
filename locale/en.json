@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Intelligent UI blocks",
-    "description": "Renders an ```intelligent-ui fenced block (a JSON component tree) as an interactive React widget inside the answer: layout, text, data and interactive primitives, with a fallback to the plain code block while streaming.",
+    "description": "Renders an intelligent-ui fenced block (a JSON component tree) as an interactive React widget inside the answer: layout, text, data and interactive primitives, with a fallback to the plain code block while streaming.",
     "detail": "docs/DETAIL.md"
   }
 }

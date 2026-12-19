@@ -64,7 +64,7 @@ test('renders a Slider as an input[type=range]', () => {
 
 test('unknown type renders a placeholder, not a crash', () => {
   const out = html({ type: 'Nope' })
-  assert.match(out, /unknown Nope/)
+  assert.match(out, /Unknown component: Nope/)
 })
 
 test('streaming renders the plain code-block fallback', () => {
@@ -73,10 +73,47 @@ test('streaming renders the plain code-block fallback', () => {
   })), 'FALLBACK')
 })
 
-test('invalid JSON falls back to the plain code-block children', () => {
-  assert.equal(renderToStaticMarkup(React.createElement(Fence, {
+test('invalid JSON falls back to the plain code-block children plus a reason note', () => {
+  const out = renderToStaticMarkup(React.createElement(Fence, {
     code: '{"type":', streaming: false, children: 'FALLBACK',
-  })), 'FALLBACK')
+  }))
+  assert.ok(out.startsWith('FALLBACK'))
+  assert.match(out, /role="status"/)
+  assert.match(out, /not valid JSON/)
+})
+
+test('a wrong-typed Text text does not throw at render (validateTree rejects it)', () => {
+  const out = html({ type: 'Text', text: { a: 1 } })
+  assert.match(out, /role="status"/)
+  assert.match(out, /\.text/)
+})
+
+test('a Tabs tab with children not an array does not throw', () => {
+  const out = html({ type: 'Tabs', tabs: [{ label: 'a', children: 'x' }] })
+  assert.match(out, /role="status"/)
+  assert.match(out, /tabs\[0\]\.children/)
+})
+
+test('Tabs renders role=tab / tabpanel / aria-controls', () => {
+  const out = html({ type: 'Tabs', tabs: [{ label: 'One', children: [{ type: 'Text', text: 't' }] }, { label: 'Two', children: [] }] })
+  assert.match(out, /role="tablist"/)
+  assert.match(out, /role="tab"/)
+  assert.match(out, /role="tabpanel"/)
+  assert.match(out, /aria-controls=/)
+  assert.match(out, /aria-selected="true"/)
+})
+
+test('accent uses --dsw-alias-link, not the brand-primary foreground token', () => {
+  const out = html({ type: 'Stack', children: [{ type: 'Bar', value: 3 }, { type: 'Badge', text: 'b' }] })
+  assert.match(out, /--dsw-alias-link/)
+  assert.doesNotMatch(out, /--dsw-alias-brand-primary/)
+})
+
+test('Slider carries an accessible name even without a label', () => {
+  const out = renderToStaticMarkup(React.createElement(React.Fragment, null,
+    html({ type: 'Slider', value: 4 }) ? '' : ''))
+  const h = html({ type: 'Slider', value: 4 })
+  assert.match(h, /aria-label/)
 })
 
 test('style values mention only --dsw-* tokens', () => {
