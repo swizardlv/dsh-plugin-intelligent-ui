@@ -1243,6 +1243,9 @@ window.__ModuleLoader__.load({
       return (m[1] ?? m[2] ?? m[3] ?? '').trim().slice(0, 120)
     }
 
+    /** v0.11 — the Host compile projection key (sessionProjections unit in index.js). */
+    const HOST_PROJECTION_KEY = 'intelligentUi'
+
     /* ------------------------------------------------------------------ *
      *  v0.8 — early image prefetch while the block is still streaming     *
      * ------------------------------------------------------------------ */
@@ -1306,19 +1309,29 @@ window.__ModuleLoader__.load({
       }), [named, sessionId, block])
       /* v0.8 — prefetch Image srcs from the (possibly partial) tree. */
       useEffect(() => { if (parsed.ok) prefetchImages(parsed.tree) }, [parsed])
+      /* v0.11 — read the Host compile projection: useProjection is a slot standard
+       * prop; `blocks[blockId]` is this block's compiled record
+       * `{ok, nodes?, types?, problems?}` (from the last settled assistant/message). */
+      let hostCompile
+      try { hostCompile = typeof props.useProjection === 'function' ? props.useProjection(HOST_PROJECTION_KEY) : undefined } catch (e) { hostCompile = undefined }
+      const hostBlock = hostCompile && hostCompile.blocks ? hostCompile.blocks[block] : undefined
 
       if (streaming && !parsed.ok) return children
       if (!parsed.ok) {
+        /* the Host's problem list is the fuller verdict (up to 8 entries) — use it when there. */
+        const why = hostBlock && Array.isArray(hostBlock.problems) && hostBlock.problems.length
+          ? hostBlock.problems.slice(0, 3).join('; ')
+          : parsed.reason
         return h(React.Fragment, null, children,
           h('div', { role: 'status', style: { fontSize: '12px', color: C.dim, marginTop: '4px' } },
-            'intelligent-ui: could not render this block — ' + parsed.reason))
+            'intelligent-ui: could not render this block — ' + why))
       }
       return h(FenceErrorBoundary, { fallback: children },
         h(SessionContext.Provider, { value: sessionId },
           h(ActionsContext.Provider, { value: actionsEnv },
             h(NamedContext.Provider, { value: namedEnv },
               h(BlockContext.Provider, { value: block },
-                h('div', { style: { padding: '8px 0' } },
+                h('div', { style: { padding: '8px 0' }, 'data-host-compiled': hostBlock && hostBlock.ok ? '1' : undefined },
                   title ? h('div', { style: { fontSize: '12px', color: C.dim, marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' } },
                     h('span', { style: { fontSize: '10px', letterSpacing: '.04em', textTransform: 'uppercase', border: '0.5px solid ' + C.line2, borderRadius: '4px', padding: '0 4px', color: C.dim } }, 'intelligent-ui'),
                     h('span', null, title)) : null,

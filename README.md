@@ -116,6 +116,21 @@ value. Stored under `dsh-intelligent-ui:v1:<sessionId>` (JSON object, at most
 mode) are swallowed — the in-memory cache still works. This is per-browser
 and per-session; it is not synced between devices.
 
+### v0.11 — Host compile projection (`sessionProjections`)
+
+The Host now compiles every ```intelligent-ui block it sees in a settled
+`assistant/message` and publishes the verdict as a session projection —
+`key: 'intelligentUi'`, view `{ blocks: { [blockId]: {ok, nodes?, types?, problems?} } }`
+where the block id is the same leading-120-char hash the fence computes.
+
+- `src/compile.js`: `intelligentUiFences(text)`, `compileBlock(code)`,
+  `compileText(text)`, and the projection unit `intelligentUiProjection`.
+- `index.js` registers it with `ctx.sessionProjections.register(...)`
+  (`inject` gains `sessionProjections`; `apply` is now async).
+- The fence reads it through the slot standard prop `useProjection('intelligentUi')`:
+  a host-compiled block is marked `data-host-compiled="1"`, and a parse failure
+  shows the Host's fuller `problems` list when present.
+
 ### v0.10 — perf: streaming failure memo + benchmark
 
 An **invalid** block is the expensive case: every streaming chunk used to re-try
@@ -200,7 +215,7 @@ Requires DSH `^0.3.0-rc.3` (`dsh.engines.dsh`).
 ## Development
 
 ```
-npm test     # node --test — 140 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart, inputs-security, perf
+npm test     # node --test — 157 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart, inputs-security, perf, compile
 npm run check  # syntax check + tests
 ```
 

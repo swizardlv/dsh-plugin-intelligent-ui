@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 
 import { apply, inject, FORMAT_GUIDE, checkBlock, checkToolDefinition, CHECK_TOOL } from '../index.js'
 
-test('host module injects systemPrompt and tools', () => {
-  assert.deepEqual(inject, ['systemPrompt', 'tools'])
+test('host module injects systemPrompt, tools and sessionProjections', () => {
+  assert.deepEqual(inject, ['systemPrompt', 'tools', 'sessionProjections'])
 })
 
 test('apply registers one system-prompt section and one tool', () => {
@@ -126,4 +126,37 @@ test('checkToolDefinition.execute round-trips checkBlock and render gives text',
   const t2 = def.output.render({}, bad)
   assert.match(t2[0].text, /INVALID/)
   assert.match(t2[0].text, /not valid JSON/)
+})
+
+/* ------------------------- v0.11 — host compile projection ------------------------- */
+
+import { PROJECTION_KEY } from '../src/compile.js'
+
+test('v0.11: apply registers the intelligentUi projection on sessionProjections', async () => {
+  const registered = []
+  const ctx = {
+    effect(fn) { return fn() },
+    systemPrompt: { section(s) { return () => {} } },
+    tools: { register(t) { return () => {} } },
+    sessionProjections: { register(def) { registered.push(def); return Promise.resolve({ dispose: async () => {} }) } },
+  }
+  await apply(ctx)
+  assert.equal(registered.length, 1)
+  assert.equal(registered[0].key, PROJECTION_KEY)
+  assert.equal(registered[0].key, 'intelligentUi')
+  assert.equal(typeof registered[0].apply, 'function')
+})
+
+test('v0.11: a projection registration failure does not break the section/tool registration', async () => {
+  const sections = [], tools = []
+  const ctx = {
+    effect(fn) { return fn() },
+    systemPrompt: { section(s) { sections.push(s); return () => {} } },
+    tools: { register(t) { tools.push(t); return () => {} } },
+    sessionProjections: { register() { return Promise.reject(new Error('no projection')) } },
+    logger: { warn() {} },
+  }
+  await apply(ctx)
+  assert.equal(sections.length, 1)
+  assert.equal(tools.length, 1)
 })

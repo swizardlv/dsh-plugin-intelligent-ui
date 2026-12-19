@@ -3,6 +3,25 @@
 All notable changes to `@swizardlv/dsh-plugin-intelligent-ui`.
 Release notes for each tag are also on GitHub Releases.
 
+## v0.11.0 — 2026-12-19
+
+**Host compile projection — the `sessionProjections` unit `intelligentUi`.**
+
+- New `src/compile.js`: `intelligentUiFences(text)` (line scanner for the fence),
+  `compileBlock(code)` (parse + validateTree → `{ok, nodes?, types?, problems?}`),
+  `blockIdOf` = the same hash the Client fence computes, and the projection unit
+  `intelligentUiProjection` (`key: 'intelligentUi'`, stateVersion 1, state
+  `{ blocks: { [blockId]: record } }`, fold on `assistant/message`).
+- `index.js`: `inject` gains `sessionProjections`; `apply` is async and does
+  `await ctx.sessionProjections.register(intelligentUiProjection)` (a failure is
+  logged and never breaks the prompt section / tool).
+- `client.js`: the fence reads the projection via the slot standard prop
+  `useProjection('intelligentUi')` → `blocks[blockId]`; marks the rendered block
+  `data-host-compiled="1"`; on a parse failure the note shows the Host's fuller
+  `problems` list when present.
+- Tests: 157 total (adds `test/compile.test.mjs`, host projection registration tests).
+- Design: `docs/superpowers/specs/2026-12-19-intelligent-ui-v0.11-design.md`.
+
 ## v0.10.0 — 2026-12-19
 
 **Perf: streaming failure memo + a benchmark.**

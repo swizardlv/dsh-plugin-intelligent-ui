@@ -8,8 +8,9 @@
  *    and report the problems, so the model can fix a block before writing it.
  */
 import { LIMITS, TYPES, validateTree, usedTypes, countTree } from './src/schema.js'
+import { intelligentUiProjection, PROJECTION_KEY } from './src/compile.js'
 
-export const inject = ['systemPrompt', 'tools']
+export const inject = ['systemPrompt', 'tools', 'sessionProjections']
 
 /**
  * Update this text when a primitive is added or removed in client.js.
@@ -175,10 +176,17 @@ export function checkToolDefinition() {
 }
 
 /**
- * Register the prompt section and the validator tool for the plugin's lifetime.
+ * Register the prompt section, the validator tool and (v0.11) the Host
+ * compile projection for the plugin's lifetime.
+ *
+ * The projection: on every committed `assistant/message` the Host finds the
+ * ```intelligent-ui fences, compiles (parse + validate + node/type summary)
+ * and stores the verdicts under the block id the Client fence computes.
+ * The Client reads it with the slot standard prop `useProjection('intelligentUi')`.
+ *
  * @param ctx - Host plugin context.
  */
-export function apply(ctx) {
+export async function apply(ctx) {
   ctx.effect(() => ctx.systemPrompt.section({
     name: 'intelligent-ui:format',
     order: 4000,
@@ -188,4 +196,18 @@ export function apply(ctx) {
     text: FORMAT_GUIDE,
   }), 'intelligent-ui: prompt section')
   ctx.effect(() => ctx.tools.register(checkToolDefinition()), 'intelligent-ui: check tool')
+
+  /* v0.11 — the Host compile projection (sessionProjections unit). */
+  const projections = ctx.sessionProjections
+  if (projections && typeof projections.register === 'function') {
+    try {
+      await projections.register(intelligentUiProjection)
+      ctx.logger?.info?.('intelligent-ui: compile projection registered (key intelligentUi)')
+    } catch (e) {
+      // A projection failure must not take the prompt section / tool down.
+      ctx.logger?.warn?.('intelligent-ui: projection registration failed: ' + (e && e.message ? e.message : e))
+    }
+  }
 }
+
+export { intelligentUiProjection, PROJECTION_KEY }

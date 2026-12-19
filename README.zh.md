@@ -98,6 +98,20 @@ cookie、存储），CSP `default-src 'none'`（无网络）。iframe 里只有�
 下（JSON object，每 session 最多 200 条，超了丢最老的）。存储失败（配额、隐私模式）会被吞掉——
 内存缓存照常工作。这是按浏览器、按会话的，不跨设备同步。
 
+### v0.11 —— Host 编译投影（`sessionProjections`）
+
+Host 现在会把每个已结算 `assistant/message` 里的 ```intelligent-ui 块编译一遍，
+把结果作为 session projection 发布 —— `key: 'intelligentUi'`，视图
+`{ blocks: { [blockId]: {ok, nodes?, types?, problems?} } }`（blockId 就是 fence
+用的同一个前 120 字符 hash）。
+
+- `src/compile.js`：`intelligentUiFences(text)`、`compileBlock(code)`、`compileText(text)`、
+  projection unit `intelligentUiProjection`
+- `index.js` 用 `ctx.sessionProjections.register(...)` 注册（`inject` 加 `sessionProjections`；
+  `apply` 变 async）
+- fence 通过 slot standard prop `useProjection('intelligentUi')` 读它：host 编过的块带
+  `data-host-compiled="1"`；解析失败时若有 host 的 `problems` 就显示它
+
 ### v0.10 —— perf：流式失败 memo + 基准
 
 **无效**块是贵的那种：以前每个 chunk 都重试最多 400 个已经失败过的候选 cut
@@ -170,7 +184,7 @@ plugin_manager action: install_bundle target: /absolute/path/to/dsh-plugin-intel
 ## 开发
 
 ```
-npm test       # node --test — 140 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart、inputs-security、perf
+npm test       # node --test — 157 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart、inputs-security、perf、compile
 npm run check  # 语法检查 + 测试
 ```
 
