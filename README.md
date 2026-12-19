@@ -77,44 +77,33 @@ It is not affiliated with OpenAI.
 | `Image` | `src` (http(s):// or data:image/ URL), `alt?`, `width?` |
 | `Js` | `code` (vanilla JS, ≤ 64 KiB), `height?` — runs in a sandboxed iframe |
 
-### v0.3 — sandboxed JavaScript (`Js`)
+## Install
 
-A `Js` node runs model-authored JavaScript inside `<iframe sandbox="allow-scripts">`
-(opaque origin — no access to the DSH page, cookies or storage) with a CSP of
-`default-src 'none'` (no network). Inside the iframe the code gets one object:
+From the Plugins page, add this directory as a local bundle, or:
 
-| member | meaning |
-|---|---|
-| `ui.root` | a container element to fill |
-| `ui.state` | the last value given to `ui.save` (or `null`) |
-| `ui.save(value)` | persist a JSON value (≤ 16 KiB) across remounts of this block |
-| `ui.setHeight(px)` | ask the host to resize the iframe (60–600) |
-
-```intelligent-ui
-{"type":"Js","height":60,"code":"var b=document.createElement('button');b.textContent='Count: '+(ui.state&&ui.state.n||0);b.onclick=function(){b.textContent='Count: '+((ui.state.n=(ui.state&&ui.state.n||0)+1))};ui.save({n:0});ui.root.appendChild(b)"}
+```
+plugin_manager action: install_bundle target: /absolute/path/to/dsh-plugin-intelligent-ui
 ```
 
-It is vanilla JS (no React/JSX). An exception inside the iframe shows a small
-`script error` note under the frame; the rest of the answer is unaffected.
+Requires DSH `^0.3.0-rc.3` (`dsh.engines.dsh`).
 
-### v0.2 additions
+> The npm name `dsh-plugin-intelligent-ui` is taken by an unrelated placeholder,
+> so this package is published as `@swizardlv/dsh-plugin-intelligent-ui`.
 
-- **Validator tool** `intelligent_ui_check` (see above).
-- **Fence title**: put `title="…"` in the info string —
-  ```` ```intelligent-ui title="My chart" ```` — for a small caption bar.
-- **Interaction state survives a remount**: Slider / Toggle / Tabs remember
-  their value for the same block content in a bounded in-memory cache
-  (200 entries).
+## Development
 
-### v0.4 — state that survives a page reload
+```
+npm test     # node --test — 157 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart, inputs-security, perf, compile
+npm run check  # syntax check + tests
+```
 
-Interaction state is also written to the page's `localStorage`, keyed by
-`sessionId` + the block content: after a reload (or reopening the session),
-the slider you dragged and the Js widget's `ui.state` read back the last
-value. Stored under `dsh-intelligent-ui:v1:<sessionId>` (JSON object, at most
-200 keys per session; oldest drop first). Storage failures (quota, private
-mode) are swallowed — the in-memory cache still works. This is per-browser
-and per-session; it is not synced between devices.
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+## Release notes
+
+Version history, newest first. Each version has a detail section in the [CHANGELOG](CHANGELOG.md).
 
 ### v0.11 — Host compile projection (`sessionProjections`)
 
@@ -199,26 +188,41 @@ for state is now stable while streaming (`blockIdOf`: hash of the leading 120
 chars), so a Slider dragged mid-stream keeps its value through the later
 chunks and the final render.
 
-## Install
+### v0.4 — state that survives a page reload
 
-From the Plugins page, add this directory as a local bundle, or:
+Interaction state is also written to the page's `localStorage`, keyed by
+`sessionId` + the block content: after a reload (or reopening the session),
+the slider you dragged and the Js widget's `ui.state` read back the last
+value. Stored under `dsh-intelligent-ui:v1:<sessionId>` (JSON object, at most
+200 keys per session; oldest drop first). Storage failures (quota, private
+mode) are swallowed — the in-memory cache still works. This is per-browser
+and per-session; it is not synced between devices.
 
+### v0.3 — sandboxed JavaScript (`Js`)
+
+A `Js` node runs model-authored JavaScript inside `<iframe sandbox="allow-scripts">`
+(opaque origin — no access to the DSH page, cookies or storage) with a CSP of
+`default-src 'none'` (no network). Inside the iframe the code gets one object:
+
+| member | meaning |
+|---|---|
+| `ui.root` | a container element to fill |
+| `ui.state` | the last value given to `ui.save` (or `null`) |
+| `ui.save(value)` | persist a JSON value (≤ 16 KiB) across remounts of this block |
+| `ui.setHeight(px)` | ask the host to resize the iframe (60–600) |
+
+```intelligent-ui
+{"type":"Js","height":60,"code":"var b=document.createElement('button');b.textContent='Count: '+(ui.state&&ui.state.n||0);b.onclick=function(){b.textContent='Count: '+((ui.state.n=(ui.state&&ui.state.n||0)+1))};ui.save({n:0});ui.root.appendChild(b)"}
 ```
-plugin_manager action: install_bundle target: /absolute/path/to/dsh-plugin-intelligent-ui
-```
 
-Requires DSH `^0.3.0-rc.3` (`dsh.engines.dsh`).
+It is vanilla JS (no React/JSX). An exception inside the iframe shows a small
+`script error` note under the frame; the rest of the answer is unaffected.
 
-> The npm name `dsh-plugin-intelligent-ui` is taken by an unrelated placeholder,
-> so this package is published as `@swizardlv/dsh-plugin-intelligent-ui`.
+### v0.2 — additions
 
-## Development
-
-```
-npm test     # node --test — 157 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart, inputs-security, perf, compile
-npm run check  # syntax check + tests
-```
-
-## License
-
-MIT — see [LICENSE](LICENSE).
+- **Validator tool** `intelligent_ui_check` (see above).
+- **Fence title**: put `title="…"` in the info string —
+  ```` ```intelligent-ui title="My chart" ```` — for a small caption bar.
+- **Interaction state survives a remount**: Slider / Toggle / Tabs remember
+  their value for the same block content in a bounded in-memory cache
+  (200 entries).

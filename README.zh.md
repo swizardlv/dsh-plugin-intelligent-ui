@@ -66,37 +66,32 @@ React 组件——堆叠布局、数值、表格、条形、标签页、滑块�
 | `Image` | `src`（http(s):// 或 data:image/ URL）, `alt?`, `width?` |
 | `Js` | `code`（原生 JS，≤ 64 KiB）, `height?` — 在 sandbox iframe 里运行 |
 
-### v0.3 —— 沙箱 JavaScript（`Js`）
+## 安装
 
-`Js` 节点把模型写的 JS 放进 `<iframe sandbox="allow-scripts">` 里跑（不透明 origin —— 碰不到 DSH 页面、
-cookie、存储），CSP `default-src 'none'`（无网络）。iframe 里只有一个 `ui` 对象：
+在 Plugins 页面把这个目录作为本地 bundle 添加，或者：
 
-| 成员 | 含义 |
-|---|---|
-| `ui.root` | 一个容器元素，往里放东西 |
-| `ui.state` | 最后一次 `ui.save` 的值（没有则 `null`）|
-| `ui.save(value)` | 保存 JSON 值（≤ 16 KiB），本块重挂后 `ui.state` 能读回 |
-| `ui.setHeight(px)` | 请求宿主把 iframe 高度调成 px（60–600）|
-
-```intelligent-ui
-{"type":"Js","height":60,"code":"var b=document.createElement('button');b.textContent='Count: '+(ui.state&&ui.state.n||0);b.onclick=function(){b.textContent='Count: '+((ui.state.n=(ui.state&&ui.state.n||0)+1))};ui.save({n:0});ui.root.appendChild(b)"}
+```
+plugin_manager action: install_bundle target: /absolute/path/to/dsh-plugin-intelligent-ui
 ```
 
-是原生 JS（不是 React/JSX）。iframe 内抛异常会在框下显示一行 `script error` 小字；回答其余部分不受影响。
+要求 DSH `^0.3.0-rc.3`（`dsh.engines.dsh`）。
 
-### v0.2 新增
+> npm 上 `dsh-plugin-intelligent-ui` 已被一个无关的占位包占用，所以本包用 `@swizardlv/dsh-plugin-intelligent-ui`。
 
-- **校验工具** `intelligent_ui_check`（见上）。
-- **块标题**：在 info string 里写 `title="…"` ——
-  ```` ```intelligent-ui title="我的图表" ```` —— 会在块上方显示一行小标题。
-- **交互状态跨重挂保持**：Slider / Toggle / Tabs 对同一块内容记住用户拖过的值（内存缓存，上限 200 条）。
+## 开发
 
-### v0.4 —— 刷新页面后状态还在
+```
+npm test       # node --test — 157 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart、inputs-security、perf、compile
+npm run check  # 语法检查 + 测试
+```
 
-交互状态同时写进页面的 `localStorage`，按 `sessionId` + 块内容作键：刷新页面或重开会话后，
-你拖过的滑块、Js 组件的 `ui.state` 都读回上次的值。存在 `dsh-intelligent-ui:v1:<sessionId>`
-下（JSON object，每 session 最多 200 条，超了丢最老的）。存储失败（配额、隐私模式）会被吞掉——
-内存缓存照常工作。这是按浏览器、按会话的，不跨设备同步。
+## 许可
+
+MIT —— 见 [LICENSE](LICENSE)。
+
+## 版本历史
+
+版本历史（最新的在前）。每个版本的详细说明见 [CHANGELOG](CHANGELOG.md)。
 
 ### v0.11 —— Host 编译投影（`sessionProjections`）
 
@@ -169,25 +164,34 @@ validateTree 里报。
 用于 state 的块 id 现在在流式期间是稳定的（`blockIdOf`：前 120 个字符的 hash）→ 流式中
 拖过的滑块经过后续 chunk 和最终渲染后值仍在。
 
-## 安装
+### v0.4 —— 刷新页面后状态还在
 
-在 Plugins 页面把这个目录作为本地 bundle 添加，或者：
+交互状态同时写进页面的 `localStorage`，按 `sessionId` + 块内容作键：刷新页面或重开会话后，
+你拖过的滑块、Js 组件的 `ui.state` 都读回上次的值。存在 `dsh-intelligent-ui:v1:<sessionId>`
+下（JSON object，每 session 最多 200 条，超了丢最老的）。存储失败（配额、隐私模式）会被吞掉——
+内存缓存照常工作。这是按浏览器、按会话的，不跨设备同步。
 
+### v0.3 —— 沙箱 JavaScript（`Js`）
+
+`Js` 节点把模型写的 JS 放进 `<iframe sandbox="allow-scripts">` 里跑（不透明 origin —— 碰不到 DSH 页面、
+cookie、存储），CSP `default-src 'none'`（无网络）。iframe 里只有一个 `ui` 对象：
+
+| 成员 | 含义 |
+|---|---|
+| `ui.root` | 一个容器元素，往里放东西 |
+| `ui.state` | 最后一次 `ui.save` 的值（没有则 `null`）|
+| `ui.save(value)` | 保存 JSON 值（≤ 16 KiB），本块重挂后 `ui.state` 能读回 |
+| `ui.setHeight(px)` | 请求宿主把 iframe 高度调成 px（60–600）|
+
+```intelligent-ui
+{"type":"Js","height":60,"code":"var b=document.createElement('button');b.textContent='Count: '+(ui.state&&ui.state.n||0);b.onclick=function(){b.textContent='Count: '+((ui.state.n=(ui.state&&ui.state.n||0)+1))};ui.save({n:0});ui.root.appendChild(b)"}
 ```
-plugin_manager action: install_bundle target: /absolute/path/to/dsh-plugin-intelligent-ui
-```
 
-要求 DSH `^0.3.0-rc.3`（`dsh.engines.dsh`）。
+是原生 JS（不是 React/JSX）。iframe 内抛异常会在框下显示一行 `script error` 小字；回答其余部分不受影响。
 
-> npm 上 `dsh-plugin-intelligent-ui` 已被一个无关的占位包占用，所以本包用 `@swizardlv/dsh-plugin-intelligent-ui`。
+### v0.2 —— 新增
 
-## 开发
-
-```
-npm test       # node --test — 157 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart、inputs-security、perf、compile
-npm run check  # 语法检查 + 测试
-```
-
-## 许可
-
-MIT —— 见 [LICENSE](LICENSE)。
+- **校验工具** `intelligent_ui_check`（见上）。
+- **块标题**：在 info string 里写 `title="…"` ——
+  ```` ```intelligent-ui title="我的图表" ```` —— 会在块上方显示一行小标题。
+- **交互状态跨重挂保持**：Slider / Toggle / Tabs 对同一块内容记住用户拖过的值（内存缓存，上限 200 条）。
