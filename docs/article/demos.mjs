@@ -1,7 +1,7 @@
 // The live demo blocks used on the article page. Each is a real intelligent-ui block.
 export const DEMOS = {
   'hero-recipe': `{"type":"Stack","gap":12,"vars":{"n":3},"children":[
-  {"type":"Heading","text":"7 个贝果的配方","level":2},
+  {"type":"Heading","text":"{{ n }} 个贝果的配方","level":2},
   {"type":"Slider","name":"n","label":"份数","min":1,"max":12,"value":3},
   {"type":"Row","gap":24,"children":[
     {"type":"Stat","label":"面粉","value":"{{ n * 75 }} g"},
