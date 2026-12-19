@@ -37,6 +37,17 @@ It is not affiliated with OpenAI.
 - **Theme**: styles only use `--dsw-alias-*` / `--dsw-radius-*` /
   `--dsw-font-family` tokens, so light and dark mode follow the app.
 
+### When does the model use it?
+
+When the plugin is enabled, the Host registers two things for every session: the
+`intelligent-ui:format` system-prompt section is assembled into the system prompt
+(each `agent/pre-step` reassembly), and `intelligent_ui_check` is in the model's
+tool list. The guide's opening line tells the model to use an `intelligent-ui`
+block only when a diagram, comparison or control makes the answer clearer than
+plain Markdown — so the model chooses it per answer; nothing forces a call.
+`intelligent_ui_check` is optional: the model can call it to validate a block
+before sending it.
+
 ## Block syntax
 
 ````markdown

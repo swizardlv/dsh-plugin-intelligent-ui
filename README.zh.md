@@ -26,6 +26,15 @@ React 组件——堆叠布局、数值、表格、条形、标签页、滑块�
   未知 `type` 显示灰色的 "Unknown component: X" 占位。
 - **主题**：样式只用 `--dsw-alias-*` / `--dsw-radius-*` / `--dsw-font-family` token，自动跟随深色模式。
 
+### 模型什么时候会用它？
+
+插件启用后，Host 会为每个 session 注册两样东西：`intelligent-ui:format` 这段 system
+prompt section 会被组装进系统提示词（`agent/pre-step` 时重建），`intelligent_ui_check`
+也出现在模型的工具列表里。指南开头那句话告诉模型：只有当图表、对比或控件能让回答
+比纯 Markdown 更清楚时，才用 `intelligent-ui` 块 —— 所以由模型按每次回答自行选择，
+没有任何东西强制它调用。`intelligent_ui_check` 是可选的：模型可以在发出前用它检查
+一个块是否合法。
+
 ## 块语法
 
 ````markdown
