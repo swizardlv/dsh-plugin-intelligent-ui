@@ -180,9 +180,11 @@ test('IntelligentUiFence wraps a valid tree in an error boundary', () => {
   // The outer element is the class error boundary; inside it two context
   // providers (SessionContext, BlockContext) wrap the padded div.
   assert.equal(typeof out.type, 'function')
-  const p1 = out.children[0]          // SessionContext.Provider
-  const p2 = p1.children[0]            // BlockContext.Provider
-  const inner = p2.children[0]         // the padded div
+  // walk through the context providers (SessionContext, ActionsContext,
+  // BlockContext) until the padded div.
+  let inner = out.children[0]
+  let guard = 0
+  while (inner && typeof inner.type !== 'string' && guard++ < 10) inner = inner.children[0]
   assert.equal(inner.type, 'div')
   // children: [titleBar|null, rendered node]
   assert.equal(inner.children[1].type, mod.__test.TYPES.Heading)

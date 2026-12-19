@@ -112,6 +112,14 @@ value. Stored under `dsh-intelligent-ui:v1:<sessionId>` (JSON object, at most
 mode) are swallowed — the in-memory cache still works. This is per-browser
 and per-session; it is not synced between devices.
 
+### v0.6 — Button actions
+
+A `Button` can carry an `action` object — exactly one of:
+`{"prompt": "…"}` (send that text as a follow-up user message),
+`{"copy": "…"}` (clipboard), `{"command": "/name args"}` (run a DSH session command through
+`ctx.remote.commands.execute`, a Host round-trip). Without `action` a Button is the old
+local-counter demo. The action whitelist is validated by the same schema.
+
 ### v0.5 — streaming partial render (see the answer while it streams)
 
 While a block is still streaming, DSH no longer shows raw JSON: the plugin
@@ -138,7 +146,7 @@ Requires DSH `^0.3.0-rc.3` (`dsh.engines.dsh`).
 ## Development
 
 ```
-npm test     # node --test — 90 tests: schema, parity, SSR, host + tool, storage, partial
+npm test     # node --test — 100 tests: schema, parity, SSR, host + tool, storage, partial, action
 npm run check  # syntax check + tests
 ```
 

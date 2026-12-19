@@ -49,6 +49,12 @@ const SAMPLES = [
   { type: 'Js' },
   { type: 'Js', code: '1', height: 200 },
   { type: 'Js', code: '1', height: 'tall' },
+  { type: 'Button', label: 'Go', action: { prompt: 'more' } },
+  { type: 'Button', action: { copy: 'x' } },
+  { type: 'Button', action: { command: '/compact' } },
+  { type: 'Button', action: { prompt: 'a', copy: 'b' } },
+  { type: 'Button', action: { nope: 'x' } },
+  { type: 'Text', text: 'x', action: { prompt: 'a' } },
 ]
 
 test('host and client validators agree on every sample', () => {

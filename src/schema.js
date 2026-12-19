@@ -88,6 +88,17 @@ export function validateTree(root) {
       else if (node.code.length > 64 * 1024) bad(path + '.code', 'must be under 64 KiB')
       if (node.height !== undefined && (typeof node.height !== 'number' || !Number.isFinite(node.height))) bad(path + '.height', 'must be a finite number')
     }
+    if (node.action !== undefined) {
+      if (node.type !== 'Button') bad(path + '.action', 'only a Button node may carry an action')
+      if (!isObject(node.action)) { bad(path + '.action', 'must be an object with one of: prompt, copy, command'); return }
+      const keys = Object.keys(node.action)
+      const allowed = ['prompt', 'copy', 'command']
+      const known = keys.filter(k => allowed.includes(k))
+      if (keys.length !== 1 || known.length !== 1) { bad(path + '.action', 'must have exactly one of: prompt, copy, command'); return }
+      const v = node.action[known[0]]
+      if (typeof v !== 'string' || v.trim() === '') bad(path + '.action.' + known[0], 'must be a non-empty string')
+      else if (v.length > 2000) bad(path + '.action.' + known[0], 'must be under 2000 characters')
+    }
   }
   visit(root, '$', 0)
   return problems

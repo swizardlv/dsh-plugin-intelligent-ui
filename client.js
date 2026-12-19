@@ -105,6 +105,17 @@ window.__ModuleLoader__.load({
           else if (node.code.length > 64 * 1024) bad(path + '.code', 'must be under 64 KiB')
           if (node.height !== undefined && (typeof node.height !== 'number' || !Number.isFinite(node.height))) bad(path + '.height', 'must be a finite number')
         }
+    if (node.action !== undefined) {
+          if (node.type !== 'Button') bad(path + '.action', 'only a Button node may carry an action')
+          if (!isObject(node.action)) { bad(path + '.action', 'must be an object with one of: prompt, copy, command'); return }
+          const keys = Object.keys(node.action)
+          const allowed = ['prompt', 'copy', 'command']
+          const known = keys.filter(k => allowed.includes(k))
+          if (keys.length !== 1 || known.length !== 1) { bad(path + '.action', 'must have exactly one of: prompt, copy, command'); return }
+          const v = node.action[known[0]]
+          if (typeof v !== 'string' || v.trim() === '') bad(path + '.action.' + known[0], 'must be a non-empty string')
+          else if (v.length > 2000) bad(path + '.action.' + known[0], 'must be under 2000 characters')
+        }
       }
       visit(root, '$', 0)
       return problems
@@ -348,12 +359,61 @@ window.__ModuleLoader__.load({
         cur ? h('div', { role: 'tabpanel', id: panelId, 'aria-labelledby': tabId(selected) },
           (Array.isArray(cur.children) ? cur.children : []).map((c, k) => h(React.Fragment, { key: k }, render(c)))) : null)
     }
+    /**
+     * v0.6 — run one validated Button action.
+     * @param action {{prompt?:string, copy?:string, command?:string}} the validated action.
+     * @param env {{inputActions?:object, sessionId?:string}} the standard props bound by the fence.
+     * @returns {Promise<string>|string|undefined} a short success/description string, or a rejected promise.
+     */
+    function runButtonAction(action, env) {
+      if (action === undefined || action === null) return undefined
+      if (typeof action.prompt === 'string') {
+        if (!env || !env.inputActions) throw new Error('the composer input is unavailable')
+        env.inputActions.setDraft(action.prompt)
+        env.inputActions.submit()
+        return 'sent'
+      }
+      if (typeof action.copy === 'string') {
+        if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+          return navigator.clipboard.writeText(action.copy).then(() => 'copied')
+        }
+        return Promise.reject(new Error('clipboard is unavailable'))
+      }
+      if (typeof action.command === 'string') {
+        const remote = clientRuntime && clientRuntime.remote
+        const run = remote && remote.commands && remote.commands.execute
+        if (!run) return Promise.reject(new Error('commands are unavailable'))
+        return run(env.sessionId, action.command, []).then((result) => {
+          if (!result || result.ok !== true) throw new Error('command failed')
+          return 'ran ' + action.command
+        })
+      }
+      return undefined
+    }
+
     function Button({ node }) {
+      const env = useContext(ActionsContext) || {}
       const [n, setN] = useState(0)
-      return h('button', { type: 'button', onClick: () => setN(n + 1),
+      const [status, setStatus] = useState('')
+      const action = node.action
+      const onClick = () => {
+        if (action === undefined) { setN(n + 1); return }
+        if (status === 'working') return
+        setStatus('working')
+        try {
+          const r = runButtonAction(action, env)
+          if (r && typeof r.then === 'function') {
+            r.then((msg) => setStatus(String(msg || 'done')), (err) => setStatus('error: ' + (err && err.message ? err.message : err)))
+          } else setStatus(String(r || 'done'))
+        } catch (err) { setStatus('error: ' + (err && err.message ? err.message : err)) }
+      }
+      const text = toText(node.label) || 'Button'
+      return h('button', { type: 'button', onClick,
+        'data-action': action ? Object.keys(action)[0] : undefined,
         style: { fontFamily: FONT, fontSize: '13px', padding: '5px 12px', borderRadius: 'var(--dsw-radius-md)', cursor: 'pointer',
           border: '0.5px solid ' + C.line2, background: C.bg, color: C.text } },
-      toText(node.label) || 'Button', n > 0 ? ' ×' + n : '')
+      text, action === undefined ? (n > 0 ? ' ×' + n : '') : null,
+      status && status !== 'working' ? h('span', { role: 'status', style: { marginLeft: '6px', fontSize: '12px', color: C.dim } }, status) : null)
     }
 
     /* ------------------------------------------------------------------ *
@@ -448,6 +508,10 @@ window.__ModuleLoader__.load({
 
     const BlockContext = React.createContext('')
     const SessionContext = React.createContext('')
+    /** v0.6 — standard props a Button action needs: { inputActions, sessionId }. */
+    const ActionsContext = React.createContext(null)
+    /** v0.6 — set in apply(ctx): the Client context for ctx.remote.commands (Host round-trip). */
+    let clientRuntime = null
 
     /* ------------------------------------------------------------------ *
      *  v0.2 primitives                                                    *
@@ -631,19 +695,22 @@ window.__ModuleLoader__.load({
       }
       const title = metaTitle(meta)
       const sessionId = typeof props.sessionId === 'string' ? props.sessionId : ''
+      const actionsEnv = useMemo(() => ({ inputActions: props.inputActions, sessionId }), [props.inputActions, sessionId])
       return h(FenceErrorBoundary, { fallback: children },
         h(SessionContext.Provider, { value: sessionId },
-          h(BlockContext.Provider, { value: block },
-            h('div', { style: { padding: '8px 0' } },
-              title ? h('div', { style: { fontSize: '12px', color: C.dim, marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' } },
-                h('span', { style: { fontSize: '10px', letterSpacing: '.04em', textTransform: 'uppercase', border: '0.5px solid ' + C.line2, borderRadius: '4px', padding: '0 4px', color: C.dim } }, 'intelligent-ui'),
-                h('span', null, title)) : null,
-              renderNode(parsed.tree)))))
+          h(ActionsContext.Provider, { value: actionsEnv },
+            h(BlockContext.Provider, { value: block },
+              h('div', { style: { padding: '8px 0' } },
+                title ? h('div', { style: { fontSize: '12px', color: C.dim, marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' } },
+                  h('span', { style: { fontSize: '10px', letterSpacing: '.04em', textTransform: 'uppercase', border: '0.5px solid ' + C.line2, borderRadius: '4px', padding: '0 4px', color: C.dim } }, 'intelligent-ui'),
+                  h('span', null, title)) : null,
+                renderNode(parsed.tree))))))
     }
 
     return {
       inject: ['slots'],
       apply(ctx) {
+        clientRuntime = { remote: ctx.remote }
         ctx.slots.inject('conversation.chat.markdown.fence', () => ctx.slots.register({
           name: 'conversation.chat.markdown.fence',
           key: 'intelligent-ui',
@@ -651,7 +718,7 @@ window.__ModuleLoader__.load({
         }, IntelligentUiFence))
       },
       // Exposed for unit tests only; not part of the plugin contract.
-      __test: { parseTree, parsePartialTree, tryClosePrefix, blockIdOf, validateTree, LIMITS, TYPES, metaTitle, stateCache, blockHash, hashText, cacheGet, cacheSet, buildSandboxDocument, escapeScript, validateSavedState, readSessionState, readPersisted, writePersisted, LS_PREFIX, LS_MAX_KEYS },
+      __test: { parseTree, parsePartialTree, tryClosePrefix, blockIdOf, validateTree, LIMITS, TYPES, metaTitle, stateCache, blockHash, hashText, cacheGet, cacheSet, buildSandboxDocument, escapeScript, validateSavedState, readSessionState, readPersisted, writePersisted, LS_PREFIX, LS_MAX_KEYS, runButtonAction, ActionsContext, setClientRuntime: (v) => { clientRuntime = v } },
     }
   },
 })

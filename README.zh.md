@@ -94,6 +94,13 @@ cookie、存储），CSP `default-src 'none'`（无网络）。iframe 里只有�
 下（JSON object，每 session 最多 200 条，超了丢最老的）。存储失败（配额、隐私模式）会被吞掉——
 内存缓存照常工作。这是按浏览器、按会话的，不跨设备同步。
 
+### v0.6 —— Button 动作通道
+
+`Button` 可以带一个 `action` 对象，恰好以下之一：
+`{"prompt":"…"}`（把这句话当作新的用户消息发出去）、`{"copy":"…"}`（复制到剪贴板）、
+`{"command":"/name args"}`（经 `ctx.remote.commands.execute` 跑一条 DSH 会话命令，走 Host 往返）。
+不写 `action` 的 Button 还是原来的本地计数演示。action 白名单由同一份 schema 校验。
+
 ### v0.5 —— 流式部分渲染（边流边看）
 
 块还在流式输出时，不再显示原始 JSON：插件把截断的 JSON 修好（在最近的「已完成值」边界

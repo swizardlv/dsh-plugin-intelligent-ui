@@ -3,6 +3,19 @@
 All notable changes to `@swizardlv/dsh-plugin-intelligent-ui`.
 Release notes for each tag are also on GitHub Releases.
 
+## v0.6.0 — 2026-12-19
+
+**Button action channel — a click can do something.**
+
+- `Button` gains an optional `action` (exactly one of):
+  `{"prompt": "..."}` sends a follow-up user message (composer `setDraft` + `submit`),
+  `{"copy": "..."}` copies to the clipboard, `{"command": "/name args"}` runs a DSH
+  session command via `ctx.remote.commands.execute` (host round-trip).
+- Without `action` the Button keeps its local-counter demo behaviour.
+- The action whitelist is validated (only Button; one known key; non-empty string ≤ 2000).
+- Tests: 100 total (adds `test/action.test.mjs`).
+- Design: `docs/superpowers/specs/2026-12-19-intelligent-ui-v0.6-design.md`.
+
 ## v0.5.0 — 2026-12-19
 
 **Streaming partial render — see and use the answer while it streams.**

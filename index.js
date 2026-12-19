@@ -52,7 +52,11 @@ The root is one node object with a \`type\` field. Layout nodes carry
 - Slider {label?, value, min?, max?, step?}: interactive
 - Toggle {label, value?}: interactive checkbox
 - Tabs {tabs: [{label, children}]}: interactive tab strip
-- Button {label}: demo button with a local counter
+- Button {label, action?}: without action, a demo button with a local counter.
+  With an action, a click runs one of three allowed actions (exactly one key):
+  {prompt: "..."} sends that text as a new user message (a follow-up turn);
+  {copy: "..."} copies the text; {command: "/name args"} runs a DSH slash command.
+  Example: {"type":"Button","label":"Explain more","action":{"prompt":"Explain that in more detail."}}
 - Js {code, height?}: run model-authored JavaScript in a sandboxed iframe. Inside the
   iframe a \`ui\` object is available: \`ui.root\` (a container element), \`ui.state\` (the
   last value passed to \`ui.save\`), \`ui.save(value)\` (persist a JSON value across
