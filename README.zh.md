@@ -1,0 +1,76 @@
+# dsh-plugin-intelligent-ui
+
+[English](README.md) | 中文
+
+给 DeepSeek Harness (DSH) 带来 **Intelligent UI** 回答格式。
+
+模型写一个标着 `intelligent-ui` 的代码块，块体是一棵 JSON 组件树。DSH 在回答里把它渲染成可交互的
+React 组件——堆叠布局、数值、表格、条形、标签页、滑块、开关——而不是显示原始代码。块还在流式输出时
+显示普通代码块；块格式不对时也回落到普通代码块。
+
+这是一个受 OpenAI [How we built Intelligent UI in ChatGPT](https://openai.com/index/how-we-built-intelligent-ui/)
+启发的独立实现，与 OpenAI 无关。
+
+## 它做什么
+
+- **Host 半**（`index.js`）：注册一段 system prompt section（`intelligent-ui:format`，order 4000），
+  教模型这个块的语法和可用的原语。
+- **Client 半**（`client.js`）：在 `conversation.chat.markdown.fence` 插槽上注册一个 `key: 'intelligent-ui'`
+  的层，解析块的 JSON 并渲染组件树。
+- **安全**：块**只是数据**——没有 `eval`、没有 `new Function`、没有脚本。未知 type 渲染占位符。
+  上限：32 KiB 代码、深度 24、300 个节点。
+- **流式**：`streaming === true` 时显示普通代码块（`children`），块到达后出现组件。
+- **主题**：样式只用 `--dsw-alias-*` / `--dsw-radius-*` / `--dsw-font-family` token，自动跟随深色模式。
+
+## 块语法
+
+````markdown
+```intelligent-ui
+{"type":"Stack","children":[
+  {"type":"Heading","text":"7 个贝果的配方"},
+  {"type":"Stat","label":"面粉","value":"525 g"},
+  {"type":"Slider","label":"份数","min":1,"max":12,"value":7}
+]}
+```
+````
+
+| type | 字段 |
+|---|---|
+| `Stack` | `children`, `gap?` — 纵向堆叠 |
+| `Row` | `children`, `gap?` — 横向一行 |
+| `Card` | `title?`, `children` |
+| `Heading` | `text`, `level?` (1/2/3) |
+| `Text` | `text` |
+| `Callout` | `tone?` (`info`/`ok`/`warn`/`err`), `text` |
+| `Badge` | `text`, `tone?` |
+| `Stat` | `label`, `value` |
+| `KeyValue` | `items: [{k, v}]` |
+| `Table` | `columns: string[]`, `rows: any[][]` |
+| `Bar` | `label?`, `value`, `max?` |
+| `Slider` | `label?`, `value`, `min?`, `max?`, `step?` — 可交互 |
+| `Toggle` | `label`, `value?` — 可交互 |
+| `Tabs` | `tabs: [{label, children}]` — 可交互 |
+| `Button` | `label` — 带本地计数的演示按钮 |
+
+## 安装
+
+在 Plugins 页面把这个目录作为本地 bundle 添加，或者：
+
+```
+plugin_manager action: install_bundle target: /absolute/path/to/dsh-plugin-intelligent-ui
+```
+
+要求 DSH `^0.3.0-rc.3`（`dsh.engines.dsh`）。
+
+> npm 上 `dsh-plugin-intelligent-ui` 已被一个无关的占位包占用，所以本包用 `@swizardlv/dsh-plugin-intelligent-ui`。
+
+## 开发
+
+```
+npm test       # node --test — 用桩 React 验证树的解析/校验
+npm run check  # 语法检查 + 测试
+```
+
+## 许可
+
+MIT —— 见 [LICENSE](LICENSE)。

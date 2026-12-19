@@ -1,0 +1,53 @@
+{
+  "name": "@swizardlv/dsh-plugin-intelligent-ui",
+  "version": "0.1.0",
+  "description": "Intelligent UI answer format for DeepSeek Harness: an ```intelligent-ui fenced block renders as an interactive React component tree.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "author": "Swizard <swizardlv@gmail.com>",
+  "keywords": [
+    "deepseek",
+    "dsh",
+    "dsh-plugin",
+    "intelligent-ui"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "README.zh.md"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "check": "node --check index.js && node --check client.js && node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dsh": {
+    "engines": {
+      "dsh": "^0.3.0-rc.3"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  }
+}

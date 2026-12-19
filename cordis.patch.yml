@@ -1,0 +1,7 @@
+# One package, two halves: the Host row mounts index.js (the system-prompt
+# section) and the client manifest points the Web client at client.js (the
+# conversation.chat.markdown.fence layer).
+- insert:
+    - id: dsh-intelligent-ui
+      name: '@swizardlv/dsh-plugin-intelligent-ui'
+      config: {}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Bloques Intelligent UI",
+    "description": "Renderiza un bloque ```intelligent-ui (un árbol de componentes JSON) como widget React interactivo dentro de la respuesta: primitivas de diseño, texto, datos e interacción, con vuelta al bloque de código durante el streaming."
+  }
+}

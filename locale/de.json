@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Intelligent-UI-Blöcke",
+    "description": "Rendert einen ```intelligent-ui-Codeblock (einen JSON-Komponentenbaum) als interaktives React-Widget in der Antwort: Layout-, Text-, Daten- und Interaktions-Primitive, mit Rückfall auf den reinen Codeblock während des Streams."
+  }
+}
