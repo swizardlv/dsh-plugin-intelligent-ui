@@ -17,6 +17,8 @@ Release notes for each tag are also on GitHub Releases.
   comparisons, `&& || !`, ternary, and the helpers `len/join/round/floor/ceil/max/min/
   upper/lower/String/Number`. No eval. Syntax errors are validation problems.
 - `src/expr.js` + inline client copy, parity-tested (`test/expr.test.mjs`).
+- The system-prompt section now sets `interpolate: false` so the `{{ expr }}` examples are
+  not parsed as DSH prompt variables (DSH would reject them as malformed references).
 - Tests: 118 total (adds `test/expr.test.mjs`, 18 more SSR/validation cases).
 - Design: `docs/superpowers/specs/2026-12-19-intelligent-ui-v0.7-design.md`.
 - Fix: register the `intelligent-ui:format` prompt section with `interpolate: false`,
