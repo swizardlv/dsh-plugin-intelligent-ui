@@ -137,3 +137,31 @@ test('the fence layer renders an unknown type as a placeholder without throwing'
   assert.notEqual(el, 'FALLBACK')
   assert.ok(el && typeof el === 'object')
 })
+
+test('IntelligentUiFence falls back to children when streaming', () => {
+  let captured
+  const ctx = { slots: { inject: (_k, cb) => cb(), register: (_s, c) => { captured = c } } }
+  mod.apply(ctx)
+  const out = captured({ code: '{"type":"Heading"', streaming: true, children: 'CHILD' })
+  assert.equal(out, 'CHILD')
+})
+
+test('IntelligentUiFence falls back to children when the JSON is invalid', () => {
+  let captured
+  const ctx = { slots: { inject: (_k, cb) => cb(), register: (_s, c) => { captured = c } } }
+  mod.apply(ctx)
+  const out = captured({ code: 'not json', streaming: false, children: 'CHILD' })
+  assert.equal(out, 'CHILD')
+})
+
+test('IntelligentUiFence renders a valid tree as a React element', () => {
+  let captured
+  const ctx = { slots: { inject: (_k, cb) => cb(), register: (_s, c) => { captured = c } } }
+  mod.apply(ctx)
+  const out = captured({ code: '{"type":"Heading","text":"hi"}', streaming: false, children: 'CHILD' })
+  assert.notEqual(out, 'CHILD')
+  assert.equal(out.type, 'div')
+  // the rendered heading is the element returned by renderNode -> Heading
+  const inner = out.children[0]
+  assert.equal(inner.type, mod.__test.TYPES.Heading)
+})
