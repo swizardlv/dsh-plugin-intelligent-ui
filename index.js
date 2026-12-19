@@ -66,7 +66,7 @@ Tabs / Accordion sugar: <Tabs><Tab label="One">…</Tab></Tabs> and
 - Badge {text, tone?}
 - Stat {label, value}: one big number
 - KeyValue {items: [{k, v}]}
-- Table {columns: string[], rows: any[][]}
+- Table {columns: string[], rows: any[][], title?}: title renders a <caption>
 - Bar {label?, value, max?}: a proportional bar
 - Chart {kind?: "bar"|"line", values: number[], labels?: string[], max?, height?: number, unit?: string, label?}: a small SVG bar (default) or line chart. values is the series; labels (same order) name the x positions. height 120-320, default 160. Example: {"type":"Chart","kind":"line","values":[3,7,5,12],"labels":["Q1","Q2","Q3","Q4"],"unit":"k"}
 - Sparkline {values: number[], height?, label?}: a tiny inline trend line (no axes) — 24-120 height, default 40

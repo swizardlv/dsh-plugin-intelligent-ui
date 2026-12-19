@@ -60,7 +60,7 @@ It is not affiliated with OpenAI.
 | `Badge` | `text`, `tone?` |
 | `Stat` | `label`, `value` |
 | `KeyValue` | `items: [{k, v}]` |
-| `Table` | `columns: string[]`, `rows: any[][]` |
+| `Table` | `columns: string[]`, `rows: any[][]`, `title?` — caption |
 | `Bar` | `label?`, `value`, `max?` |
 | `Chart` | `kind?` (`bar`/`line`), `values`, `labels?`, `max?`, `height?`, `unit?`, `label?` — SVG chart |
 | `Sparkline` | `values`, `height?`, `label?` — tiny inline trend line |
@@ -97,7 +97,7 @@ Requires DSH `^0.3.0-rc.3` (`dsh.engines.dsh`).
 ## Development
 
 ```
-npm test     # node --test — 214 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart, inputs-security, perf, compile, design, bridge, expr2, jsx, each-state, jsx-sugar, primitives2
+npm test     # node --test — 221 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart, inputs-security, perf, compile, design, bridge, expr2, jsx, each-state, jsx-sugar, primitives2, a11y
 npm run check  # syntax check + tests
 ```
 
@@ -108,6 +108,13 @@ MIT — see [LICENSE](LICENSE).
 ## Release notes
 
 Version history, newest first. Each version has a detail section in the [CHANGELOG](CHANGELOG.md).
+
+### v0.19 — accessibility pass
+
+- `Heading` → real `<h2>/<h3>/<h4>`; `Bar` → `role="meter"`; `Progress`/`Toggle` get
+  an aria-label; `Tabs` tablist name + Home/End; `Code` = `<pre><code>`;
+  `Table` `<th scope="col">` + optional `title?` caption; root = `role="group"`.
+- CSS: focus-visible for link / summary / slider / switch; prefers-reduced-motion.
 
 ### v0.18 — more primitives: Sparkline / Timeline / Link
 

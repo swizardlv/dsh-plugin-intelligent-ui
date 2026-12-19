@@ -1093,7 +1093,9 @@ window.__ModuleLoader__.load({
 .iui-label { color: var(--dsw-alias-label-secondary); }
 .iui-field { display: flex; gap: 8px; align-items: center; font-size: 13px; }
 .iui-input { font-family: var(--dsw-font-family); font-size: 13px; padding: 5px 9px; border-radius: var(--dsw-radius-md); border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); min-width: 8em; }
-.iui-input:focus-visible, .iui-select:focus-visible, .iui-btn:focus-visible, .iui-tab:focus-visible { outline: 2px solid var(--dsw-focus-ring-color); outline-offset: 1px; }
+.iui-input:focus-visible, .iui-select:focus-visible, .iui-btn:focus-visible, .iui-tab:focus-visible, .iui-link:focus-visible, .iui-details summary:focus-visible, .iui-slider input:focus-visible, .iui-switch input:focus-visible { outline: 2px solid var(--dsw-focus-ring-color); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .iui-root *, .iui-root *::before, .iui-root *::after { transition: none !important; } }
+.iui-table-caption { text-align: left; font-size: 12px; color: var(--dsw-alias-label-secondary); padding-bottom: 4px; caption-side: top; }
 .iui-select { font-family: var(--dsw-font-family); font-size: 13px; padding: 5px 9px; border-radius: var(--dsw-radius-md); border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); }
 .iui-slider { display: flex; gap: 10px; align-items: center; font-size: 13px; cursor: pointer; }
 .iui-slider input[type=range] { accent-color: var(--dsw-alias-link); flex: 1; min-width: 80px; }
@@ -1161,8 +1163,11 @@ window.__ModuleLoader__.load({
         kids(node, render))
     }
     function Heading({ node }) {
-      const cls = node.level === 3 ? 'iui-h3' : node.level === 2 ? 'iui-h2' : 'iui-h1'
-      return h('div', { className: cls }, toText(node.text))
+      /* v0.19 a11y — a real heading element (h2/h3/h4); the block's level 1|2|3 is
+       * one step below the page's h1. */
+      const lvl = node.level === 3 ? 3 : node.level === 2 ? 2 : 1
+      const Tag = lvl === 3 ? 'h4' : lvl === 2 ? 'h3' : 'h2'
+      return h(Tag, { className: 'iui-h' + lvl }, toText(node.text))
     }
     function Text({ node }) {
       return h('div', { className: 'iui-text' }, toText(node.text))
@@ -1190,8 +1195,9 @@ window.__ModuleLoader__.load({
       const rows = Array.isArray(node.rows) ? node.rows : []
       return h('div', { className: 'iui-table-wrap' },
         h('table', { className: 'iui-table' },
+          node.title !== undefined ? h('caption', { className: 'iui-table-caption' }, toText(node.title)) : null,
           cols.length ? h('thead', null, h('tr', null, cols.map((c, i) =>
-            h('th', { key: i }, toText(c))))) : null,
+            h('th', { key: i, scope: 'col' }, toText(c))))) : null,
           h('tbody', null, rows.map((r, i) => h('tr', { key: i },
             (Array.isArray(r) ? r : [r]).map((cell, j) =>
               h('td', { key: j }, toText(cell))))))))
@@ -1200,7 +1206,8 @@ window.__ModuleLoader__.load({
       const value = num(node.value, 0)
       const max = num(node.max, 0) > 0 ? num(node.max, 0) : Math.max(1, value)
       const pct = Math.max(0, Math.min(1, value / max)) * 100
-      return h('div', { className: 'iui-bar' },
+      return h('div', { className: 'iui-bar', role: 'meter', 'aria-valuemin': 0, 'aria-valuemax': max,
+        'aria-valuenow': value, 'aria-label': (node.label ? toText(node.label) + ': ' : '') + String(value) + ' of ' + String(max) },
         node.label ? h('span', { className: 'iui-bar-label' }, toText(node.label)) : null,
         h('div', { className: 'iui-bar-track' },
           h('div', { className: 'iui-bar-fill', style: { width: pct + '%' } })),
@@ -1239,7 +1246,8 @@ window.__ModuleLoader__.load({
     function Toggle({ node }) {
       const [on, setOn] = useNamedOrCachedState(node, Boolean(node.value))
       return h('label', { className: 'iui-switch' },
-        h('input', { type: 'checkbox', role: 'switch', checked: on, 'aria-checked': on, onChange: (e) => setOn(e.target.checked) }),
+        h('input', { type: 'checkbox', role: 'switch', checked: on, 'aria-checked': on,
+          'aria-label': toText(node.label) || 'toggle', onChange: (e) => setOn(e.target.checked) }),
         toText(node.label))
     }
     /** v0.9 — a text field: its value is bound to `name` like a Slider's. */
@@ -1287,14 +1295,14 @@ window.__ModuleLoader__.load({
       const tabId = (j) => baseId + '-tab-' + j
       const panelId = baseId + '-panel'
       return h('div', null,
-        h('div', { role: 'tablist', className: 'iui-tabs-list' },
+        h('div', { role: 'tablist', 'aria-label': toText(node.label) || 'tabs', className: 'iui-tabs-list' },
           tabs.map((t, j) => h('button', { key: j, id: tabId(j), type: 'button', role: 'tab', className: 'iui-tab',
             'aria-selected': j === selected, 'aria-controls': panelId, tabIndex: j === selected ? 0 : -1,
             onClick: () => setI(j),
             onKeyDown: (e) => {
-              if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
+              if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return
               e.preventDefault()
-              const next = (selected + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length
+              const next = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (selected + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length
               setI(next)
               const el = e.currentTarget && e.currentTarget.parentElement && e.currentTarget.parentElement.children[next]
               if (el && el.focus) el.focus()
@@ -1501,7 +1509,7 @@ window.__ModuleLoader__.load({
         }))
     }
     function Code({ node }) {
-      return h('pre', { className: 'iui-code' }, toText(node.text))
+      return h('pre', { className: 'iui-code' }, h('code', null, toText(node.text)))
     }
     function Progress({ node }) {
       const value = num(node.value, 0)
@@ -1511,7 +1519,7 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'iui-progress' },
         label ? h('span', { className: 'iui-label', style: { minWidth: '5em' } }, label) : null,
         h('div', { role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': max, 'aria-valuenow': value,
-          className: 'iui-progress-track' },
+          'aria-label': label || 'progress', className: 'iui-progress-track' },
           h('div', { className: 'iui-progress-fill', style: { width: pct + '%' } })),
         h('span', { className: 'iui-num' }, String(value) + '/' + String(max)))
     }
@@ -2046,7 +2054,7 @@ window.__ModuleLoader__.load({
           h(ActionsContext.Provider, { value: actionsEnv },
             h(NamedContext.Provider, { value: namedEnv },
               h(BlockContext.Provider, { value: block },
-                h('div', { className: 'iui-root', style: { padding: '4px 0' }, 'data-host-compiled': hostBlock && hostBlock.ok ? '1' : undefined },
+                h('div', { className: 'iui-root', role: 'group', 'aria-label': title || 'intelligent-ui', style: { padding: '4px 0' }, 'data-host-compiled': hostBlock && hostBlock.ok ? '1' : undefined },
                   h(StyleLayer),
                   title ? h('div', { style: { fontSize: '12px', color: C.dim, marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' } },
                     h('span', { style: { fontSize: '10px', letterSpacing: '.04em', textTransform: 'uppercase', border: '1px solid ' + C.line, borderRadius: '4px', padding: '0 4px', color: C.dim } }, 'intelligent-ui'),

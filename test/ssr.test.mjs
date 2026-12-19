@@ -148,7 +148,7 @@ test('v0.2 primitives: List, Code, Progress, Accordion, Image render', () => {
     { type: 'Image', src: 'https://example.com/a.png', alt: 'pic' },
   ] })
   assert.match(out, /<li[^>]*>a<\/li>/)
-  assert.match(out, /<pre[^>]*>x = 1<\/pre>/)
+  assert.match(out, /<pre[^>]*><code[^>]*>x = 1<\/code><\/pre>/)
   assert.match(out, /role="progressbar"/)
   assert.match(out, /<details/)
   assert.match(out, /<img[^>]*src="https:\/\/example.com\/a.png"/)

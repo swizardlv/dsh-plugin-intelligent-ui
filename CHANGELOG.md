@@ -3,6 +3,20 @@
 All notable changes to `@swizardlv/dsh-plugin-intelligent-ui`.
 Release notes for each tag are also on GitHub Releases.
 
+## v0.19.0 — 2026-12-19
+
+**Accessibility pass.**
+
+- `Heading` renders a real `<h2>/<h3>/<h4>` (level 1|2|3 → one step below the page h1).
+- `Bar` is a `role="meter"` (aria-valuemin/max/now + aria-label); `Progress` gets an
+  `aria-label`; `Toggle` falls back to `aria-label="toggle"` without a label.
+- `Tabs`: tablist aria-label (node.label or "tabs") + Home/End keyboard.
+- `Code` is `<pre><code>`; `Table` has `<th scope="col">` and an optional `title?` →
+  `<caption>`; block root is a `role="group"` with an aria-label.
+- CSS: focus-visible for link / details summary / slider / switch; prefers-reduced-motion.
+- Tests: 221 total (adds `test/a11y.test.mjs`); ssr Code assertion updated.
+- Design: `docs/superpowers/specs/2026-12-19-intelligent-ui-v0.19-design.md`.
+
 ## v0.18.0 — 2026-12-19
 
 **More primitives — `Sparkline`, `Timeline`, `Link`.**

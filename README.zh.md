@@ -49,7 +49,7 @@ React 组件——堆叠布局、数值、表格、条形、标签页、滑块�
 | `Badge` | `text`, `tone?` |
 | `Stat` | `label`, `value` |
 | `KeyValue` | `items: [{k, v}]` |
-| `Table` | `columns: string[]`, `rows: any[][]` |
+| `Table` | `columns: string[]`, `rows: any[][]`, `title?` — caption |
 | `Bar` | `label?`, `value`, `max?` |
 | `Chart` | `kind?`（`bar`/`line`）, `values`, `labels?`, `max?`, `height?`, `unit?`, `label?` — SVG 图表 |
 | `Sparkline` | `values`, `height?`, `label?` — 迷你趋势线 |
@@ -85,7 +85,7 @@ plugin_manager action: install_bundle target: /absolute/path/to/dsh-plugin-intel
 ## 开发
 
 ```
-npm test       # node --test — 214 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart、inputs-security、perf、compile、design、bridge、expr2、jsx、each-state、jsx-sugar、primitives2
+npm test       # node --test — 221 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart、inputs-security、perf、compile、design、bridge、expr2、jsx、each-state、jsx-sugar、primitives2、a11y
 npm run check  # 语法检查 + 测试
 ```
 
@@ -96,6 +96,13 @@ MIT —— 见 [LICENSE](LICENSE)。
 ## 版本历史
 
 版本历史（最新的在前）。每个版本的详细说明见 [CHANGELOG](CHANGELOG.md)。
+
+### v0.19 —— 可访问性扫尾
+
+- `Heading` → 真正的 `<h2>/<h3>/<h4>`；`Bar` → `role="meter"`；`Progress` / `Toggle` 有
+  aria-label；`Tabs` tablist 名字 + Home/End；`Code` = `<pre><code>`；
+  `Table` `<th scope="col">` + 可选 `title?` caption；根 = `role="group"`
+- CSS：link / summary / slider / switch 的 focus-visible；prefers-reduced-motion
 
 ### v0.18 —— 更多原语：Sparkline / Timeline / Link
 
