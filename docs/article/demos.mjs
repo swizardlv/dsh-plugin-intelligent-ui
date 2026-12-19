@@ -56,7 +56,7 @@ export const DEMOS = {
 ]}`,
 
   'quiz': `{"type":"Stack","gap":10,"vars":{"pick":"","done":false},"children":[
-  {"type":"Heading","text":"小测验：贝果的盐放多少？","level":3},
+  {"type":"Heading","text":"小测验：7 个贝果的盐放多少？","level":3},
   {"type":"Row","gap":8,"children":[
     {"type":"Button","label":"2 g","set":{"pick":"2"}},
     {"type":"Button","label":"14 g","set":{"pick":"14"}},
