@@ -92,6 +92,9 @@ const SAMPLES = [
   { type: 'Button', set: {} },
   { type: 'Button', set: { n: 'n +' } },
   { type: 'Text', text: 'x', set: { n: 1 } },
+  { type: 'Slider', name: 'n_{{ i }}' },
+  { type: 'Slider', name: 'n_{{ i + }}' },
+  { type: 'Slider', name: '' },
 ]
 
 test('host and client validators agree on every sample', () => {

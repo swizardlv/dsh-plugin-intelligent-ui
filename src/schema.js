@@ -91,7 +91,7 @@ export function validateTree(root) {
       // v0.7: `{{ expression }}` in any string field (except the expression fields themselves)
       for (const k of Object.keys(node)) {
         if (k === 'type' || k === 'when' || k === 'of' || k === 'as' || k === 'index') continue
-        if (k === 'children' || k === 'tabs' || k === 'items' || k === 'vars') continue
+        if (k === 'children' || k === 'tabs' || k === 'items' || k === 'vars' || k === 'name') continue
         scanTemplate(node[k], path + '.' + k)
       }
     }
@@ -200,7 +200,9 @@ export function validateTree(root) {
     }
     if (node.name !== undefined) {
       if (!NAMED_TYPES.includes(node.type)) bad(path + '.name', 'only a Slider, Toggle, Tabs, TextInput or Select node may carry a name')
-      else if (typeof node.name !== 'string' || !IDENT_RE.test(node.name)) bad(path + '.name', 'must be an identifier (letters, digits, _ or $)')
+      else if (typeof node.name !== 'string' || !node.name) bad(path + '.name', 'must be an identifier (letters, digits, _ or $)')
+      else if (node.name.includes('{{')) { const tp = templateProblem(node.name); if (tp) bad(path + '.name', tp) }
+      else if (!IDENT_RE.test(node.name)) bad(path + '.name', 'must be an identifier (letters, digits, _ or $)')
       else if (DANGEROUS_KEYS.has(node.name)) bad(path + '.name', 'must not be __proto__, constructor or prototype')
     }
     if (node.vars !== undefined && !isObject(node.vars)) bad(path + '.vars', 'must be an object')

@@ -94,7 +94,7 @@ Requires DSH `^0.3.0-rc.3` (`dsh.engines.dsh`).
 ## Development
 
 ```
-npm test     # node --test — 193 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart, inputs-security, perf, compile, design, bridge, expr2, jsx
+npm test     # node --test — 199 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart, inputs-security, perf, compile, design, bridge, expr2, jsx, each-state
 npm run check  # syntax check + tests
 ```
 
@@ -105,6 +105,18 @@ MIT — see [LICENSE](LICENSE).
 ## Release notes
 
 Version history, newest first. Each version has a detail section in the [CHANGELOG](CHANGELOG.md).
+
+### v0.16 — per-Each state identity + format eval
+
+- **Fix**: an `Each` template's iterations shared one state key (`__key` was the same
+  JSON for every iteration) — a Slider inside `Each` moved all its copies together.
+  `bindNode` now suffixes `__key` with the iteration path (`#0`, `#0#1`); trees without
+  `Each` keep the old key.
+- `name` may be a template — `name: "n_{{ i }}"` / `name: "n_{{ it.id }}"` — giving each
+  item its own named state.
+- `npm run format-eval` (`bench/format-eval.mjs`): a JSON↔JSX-lite corpus (6/6 accepted,
+  5/5 invalid rejected) plus a token-effort comparison — JSX-lite is 16.4% shorter than
+  compact JSON on the corpus.
 
 ### v0.15 — JSX-lite syntax
 

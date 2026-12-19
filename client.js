@@ -433,7 +433,7 @@ window.__ModuleLoader__.load({
           // v0.7: `{{ expression }}` in any string field (except the expression fields themselves)
           for (const k of Object.keys(node)) {
             if (k === 'type' || k === 'when' || k === 'of' || k === 'as' || k === 'index') continue
-            if (k === 'children' || k === 'tabs' || k === 'items' || k === 'vars') continue
+            if (k === 'children' || k === 'tabs' || k === 'items' || k === 'vars' || k === 'name') continue
             scanTemplate(node[k], path + '.' + k)
           }
         }
@@ -542,7 +542,9 @@ window.__ModuleLoader__.load({
         }
         if (node.name !== undefined) {
           if (!NAMED_TYPES.includes(node.type)) bad(path + '.name', 'only a Slider, Toggle, Tabs, TextInput or Select node may carry a name')
-          else if (typeof node.name !== 'string' || !IDENT_RE.test(node.name)) bad(path + '.name', 'must be an identifier (letters, digits, _ or $)')
+          else if (typeof node.name !== 'string' || !node.name) bad(path + '.name', 'must be an identifier (letters, digits, _ or $)')
+          else if (node.name.includes('{{')) { const tp = templateProblem(node.name); if (tp) bad(path + '.name', tp) }
+          else if (!IDENT_RE.test(node.name)) bad(path + '.name', 'must be an identifier (letters, digits, _ or $)')
           else if (DANGEROUS_KEYS.has(node.name)) bad(path + '.name', 'must not be __proto__, constructor or prototype')
         }
         if (node.vars !== undefined && !isObject(node.vars)) bad(path + '.vars', 'must be an object')
@@ -1164,9 +1166,12 @@ window.__ModuleLoader__.load({
       const block = useContext(BlockContext)
       const named = useContext(NamedContext)
       const [cached, setCached] = useCachedState(block, node, fallback)
-      if (typeof node.name === 'string' && named) {
-        const v = named.get(node.name)
-        return [v === undefined ? fallback : v, (x) => named.set(node.name, x)]
+      /* v0.16 — a name may be a template ({{ it.id }} → "row_a"); after binding it must
+       * still be a safe identifier, else fall back to the per-node cached state. */
+      const name = typeof node.name === 'string' ? node.name : ''
+      if (name && named && IDENT_RE.test(name) && !DANGEROUS_KEYS.has(name)) {
+        const v = named.get(name)
+        return [v === undefined ? fallback : v, (x) => named.set(name, x)]
       }
       return [cached, setCached]
     }
@@ -1762,18 +1767,22 @@ window.__ModuleLoader__.load({
     }
 
     /** Bind a list of sibling nodes; an `Each` node expands to zero or more. */
-    function bindNodes(list, scope) {
+    function bindNodes(list, scope, keySuffix) {
       if (!Array.isArray(list)) return list
       const out = []
-      for (const n of list) for (const b of bindNode(n, scope)) out.push(b)
+      for (const n of list) for (const b of bindNode(n, scope, keySuffix)) out.push(b)
       return out
     }
 
     /**
      * Bind one node: apply `when`, expand `Each`, interpolate its strings.
+     * `keySuffix` (v0.16) is the Each-iteration path ("#0", "#0#2", …) appended to
+     * the state key — without it every iteration of an `Each` template shares
+     * one state cell (a Slider inside Each would move all its copies together).
      * @returns {object[]} zero (when false), one, or many (Each) nodes.
      */
-    function bindNode(node, scope) {
+    function bindNode(node, scope, keySuffix) {
+      const suffix = keySuffix || ''
       if (!isObject(node)) return [node]
       if (node.when !== undefined && !exprTruthy(evalExpr(String(node.when), scope))) return []
       if (node.type === 'Each') {
@@ -1786,28 +1795,28 @@ window.__ModuleLoader__.load({
           const inner = Object.assign({}, scope)
           if (!DANGEROUS_KEYS.has(asName)) inner[asName] = item
           if (!DANGEROUS_KEYS.has(idxName)) inner[idxName] = i
-          for (const c of (Array.isArray(node.children) ? node.children : [])) for (const b of bindNode(c, inner)) out.push(b)
+          for (const c of (Array.isArray(node.children) ? node.children : [])) for (const b of bindNode(c, inner, suffix + '#' + i)) out.push(b)
         })
         return out
       }
       const out = {}
       for (const k of Object.keys(node)) {
-        if (k === 'children' && Array.isArray(node.children)) { out.children = bindNodes(node.children, scope); continue }
+        if (k === 'children' && Array.isArray(node.children)) { out.children = bindNodes(node.children, scope, suffix); continue }
         if (k === 'tabs' && Array.isArray(node.tabs)) {
           out.tabs = node.tabs.map((t) => isObject(t)
-            ? Object.assign({}, t, { label: bindDeep(t.label, scope), children: bindNodes(t.children || [], scope) })
+            ? Object.assign({}, t, { label: bindDeep(t.label, scope), children: bindNodes(t.children || [], scope, suffix) })
             : t)
           continue
         }
         if (k === 'items' && node.type === 'Accordion' && Array.isArray(node.items)) {
           out.items = node.items.map((it) => isObject(it)
-            ? Object.assign({}, it, { title: bindDeep(it.title, scope), children: bindNodes(it.children || [], scope) })
+            ? Object.assign({}, it, { title: bindDeep(it.title, scope), children: bindNodes(it.children || [], scope, suffix) })
             : it)
           continue
         }
         out[k] = bindField(k, node[k], node.type, scope)
       }
-      out.__key = JSON.stringify(node)
+      out.__key = JSON.stringify(node) + suffix
       return [out]
     }
 

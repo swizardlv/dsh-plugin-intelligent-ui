@@ -82,7 +82,7 @@ plugin_manager action: install_bundle target: /absolute/path/to/dsh-plugin-intel
 ## 开发
 
 ```
-npm test       # node --test — 193 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart、inputs-security、perf、compile、design、bridge、expr2、jsx
+npm test       # node --test — 199 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart、inputs-security、perf、compile、design、bridge、expr2、jsx、each-state
 npm run check  # 语法检查 + 测试
 ```
 
@@ -93,6 +93,15 @@ MIT —— 见 [LICENSE](LICENSE)。
 ## 版本历史
 
 版本历史（最新的在前）。每个版本的详细说明见 [CHANGELOG](CHANGELOG.md)。
+
+### v0.16 —— Each 的状态身份 + 格式 eval
+
+- **修复**：`Each` 模板的每次迭代共用一个 state key（`__key` 同一份 JSON）——Each 里的
+  Slider 会让所有副本一起动。现在 `bindNode` 给 `__key` 加迭代路径后缀（`#0`、`#0#1`）；
+  没有 Each 的树 key 不变。
+- `name` 可以是模板：`name: "n_{{ i }}"` / `name: "n_{{ it.id }}"` → 每个 item 自己的 named 状态。
+- `npm run format-eval`（`bench/format-eval.mjs`）：JSON↔JSX-lite 语料（6/6 通过、5/5 无效被拒）
+  + token 对比 —— 语料上 JSX-lite 比 compact JSON 短 16.4%。
 
 ### v0.15 —— JSX-lite 语法
 

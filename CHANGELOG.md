@@ -3,6 +3,23 @@
 All notable changes to `@swizardlv/dsh-plugin-intelligent-ui`.
 Release notes for each tag are also on GitHub Releases.
 
+## v0.16.0 — 2026-12-19
+
+**Per-`Each` state identity + format eval / token measurement.**
+
+- Fix: every `Each` iteration shared one `__key` (= JSON.stringify(template)) so a
+  Slider / Toggle / Tabs / TextInput / Select inside `Each` shared its state across
+  copies. `bindNode` now carries an iteration path suffix (`#0`, `#0#1`) on `__key`;
+  a tree without `Each` keeps the exact old key (persisted state survives).
+- `name` may be a template: `name: "n_{{ i }}"` interpolates per item → per-item
+  named state. Validation accepts `{{ }}` templates for name (templateProblem);
+  a non-identifier interpolated name falls back to the per-node cached state.
+- New `bench/format-eval.mjs` (`npm run format-eval`): 6-case JSON↔JSX-lite corpus
+  (correctness 6/6 + 5/5 invalid rejected) and a token-effort comparison — JSX-lite
+  is 16.4% shorter than compact JSON on the corpus.
+- Tests: 199 total (adds `test/each-state.test.mjs`).
+- Design: `docs/superpowers/specs/2026-12-19-intelligent-ui-v0.16-design.md`.
+
 ## v0.15.0 — 2026-12-19
 
 **JSX-lite — the JSX-ish syntax for intelligent-ui blocks (and implicit closing).**
