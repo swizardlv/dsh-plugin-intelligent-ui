@@ -32,10 +32,12 @@ export function escapeScript(code) {
  * @param {string} themeCss - `:root { --dsw-alias-...: ...; }` snapshot from the host page.
  * @returns {string} srcdoc HTML.
  */
-export function buildSandboxDocument(code, initialState, themeCss = '') {
+export function buildSandboxDocument(code, initialState, themeCss = '', vars) {
   const stateJson = JSON.stringify(initialState === undefined ? null : initialState)
   // JSON inside a <script>: escape `<` so a string value can never close the tag.
   const safeState = stateJson.replace(/</g, '\\u003c')
+  const varsJson = JSON.stringify(vars && typeof vars === 'object' ? vars : {})
+  const safeVars = varsJson.replace(/</g, '\\u003c')
   return [
     '<!doctype html><html><head><meta charset="utf-8">',
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; img-src data:">',
@@ -50,14 +52,21 @@ export function buildSandboxDocument(code, initialState, themeCss = '') {
     '<script>',
     '(function(){',
     'var state = ', safeState, ';',
+    'var vars = ', safeVars, ';',
     'var root = document.getElementById("app");',
     'function post(m){ try { parent.postMessage(Object.assign({__intelligent_ui: true}, m), "*") } catch (e) {} }',
+    'var varListeners = [];',
     'var ui = {',
     '  root: root,',
     '  state: state,',
+    '  vars: vars,',
+    '  getVar: function(name){ return vars[name] },',
+    '  setVar: function(name, value){ post({ type: "setVar", name: name, value: value }) },',
+    '  onVars: function(cb){ if (typeof cb === "function") varListeners.push(cb); },',
     '  save: function(value){ post({ type: "save", value: value }) },',
     '  setHeight: function(px){ post({ type: "setHeight", px: px }) },',
     '};',
+    'window.addEventListener("message", function(ev){ var d = ev.data; if (!d || d.__intelligent_ui_host !== true || d.type !== "vars") return; vars = d.vars || {}; ui.vars = vars; for (var i = 0; i < varListeners.length; i++) { try { varListeners[i](vars) } catch (e) {} } });',
     'window.ui = ui;',
     'try {',
     '  (function(ui){', escapeScript(code), '\n})(ui);',

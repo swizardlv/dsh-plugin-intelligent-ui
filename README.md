@@ -94,7 +94,7 @@ Requires DSH `^0.3.0-rc.3` (`dsh.engines.dsh`).
 ## Development
 
 ```
-npm test     # node --test — 165 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart, inputs-security, perf, compile, design
+npm test     # node --test — 175 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart, inputs-security, perf, compile, design, bridge
 npm run check  # syntax check + tests
 ```
 
@@ -105,6 +105,15 @@ MIT — see [LICENSE](LICENSE).
 ## Release notes
 
 Version history, newest first. Each version has a detail section in the [CHANGELOG](CHANGELOG.md).
+
+### v0.13 — Js ↔ named scope bridge + Button `set`
+
+- `Js` iframe gets the block's named scope: `ui.vars`, `ui.getVar(name)`,
+  `ui.setVar(name, value)` (writes the named scope → other primitives update),
+  `ui.onVars(cb)`.
+- `Button` gains `set: {name: expression | literal}` — a click writes the named scope:
+  `{"type":"Button","label":"+1","set":{"n":"n + 1"}}`. Expressions evaluate against
+  the block scope; literals pass through; can coexist with `action`.
 
 ### v0.12 — design pass + `Html` escape hatch
 

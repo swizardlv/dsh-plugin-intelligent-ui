@@ -3,6 +3,25 @@
 All notable changes to `@swizardlv/dsh-plugin-intelligent-ui`.
 Release notes for each tag are also on GitHub Releases.
 
+## v0.13.0 — 2026-12-19
+
+**Cross-primitive state sharing (the Js bridge) + Button declarative `set`.**
+
+- `Js` now shares the block's named scope: inside the iframe `ui.vars`, `ui.getVar(name)`,
+  `ui.setVar(name, value)` (writes the named scope → other primitives update),
+  `ui.onVars(cb)` (called when the scope changes). The host posts
+  `{__intelligent_ui_host:true, type:'vars'}` messages; `setVar` is validated
+  (identifier + size) before `named.set`.
+- `buildSandboxDocument(code, state, theme, vars)` — 4th arg = named-scope snapshot
+  (both copies, parity holds).
+- New on `Button`: optional `set: {name: expression | literal}` — a click writes the
+  named scope (e.g. `{"type":"Button","label":"+1","set":{"n":"n + 1"}}`). Expression
+  strings are evaluated against the block scope; literals pass through. Can coexist
+  with `action`; renders `data-set="1"`.
+- Validation (host + client), parity samples, FORMAT_GUIDE text.
+- Tests: 175 total (adds `test/bridge.test.mjs`).
+- Design: `docs/superpowers/specs/2026-12-19-intelligent-ui-v0.13-design.md`.
+
 ## v0.12.0 — 2026-12-19
 
 **Design pass + the `Html` escape hatch.**

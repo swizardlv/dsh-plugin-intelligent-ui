@@ -82,7 +82,7 @@ plugin_manager action: install_bundle target: /absolute/path/to/dsh-plugin-intel
 ## 开发
 
 ```
-npm test       # node --test — 165 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart、inputs-security、perf、compile、design
+npm test       # node --test — 175 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart、inputs-security、perf、compile、design、bridge
 npm run check  # 语法检查 + 测试
 ```
 
@@ -93,6 +93,14 @@ MIT —— 见 [LICENSE](LICENSE)。
 ## 版本历史
 
 版本历史（最新的在前）。每个版本的详细说明见 [CHANGELOG](CHANGELOG.md)。
+
+### v0.13 —— Js ↔ named scope 桥 + Button `set`
+
+- `Js` 的 iframe 拿到块的 named scope：`ui.vars`、`ui.getVar(name)`、
+  `ui.setVar(name, value)`（写 named scope → 其他原语跟着变）、`ui.onVars(cb)`。
+- `Button` 新增 `set: {name: expression | literal}` —— 点一下写 named scope：
+  `{"type":"Button","label":"+1","set":{"n":"n + 1"}}`。表达式对块 scope 求值，
+  literal 原样写入；可与 `action` 共存。
 
 ### v0.12 —— 视觉重做 + `Html` 逃生舱
 

@@ -57,15 +57,21 @@ The root is one node object with a \`type\` field. Layout nodes carry
 - TextInput {label?, value?, placeholder?, name?}: a text field (its value binds to name like a Slider's)
 - Select {label?, options: (string | {label, value})[], value?, name?}: a dropdown
 - Each {of, as?, index?, children}: repeat children for each item of an array (see Expressions)
-- Button {label, action?}: without action, a demo button with a local counter.
+- Button {label, action?, set?}: without action, a demo button with a local counter.
   With an action, a click runs one of three allowed actions (exactly one key):
   {prompt: "..."} sends that text as a new user message (a follow-up turn);
   {copy: "..."} copies the text; {command: "/name args"} runs a DSH slash command.
   Example: {"type":"Button","label":"Explain more","action":{"prompt":"Explain that in more detail."}}
+  With \`set\` ({name: expression | literal, ...}) a click WRITES the named scope: each
+  value is an expression (string, evaluated against the block scope) or a JSON literal.
+  Example: {"type":"Button","label":"+1 serving","set":{"n":"n + 1"}} — a Slider named n moves.
 - Js {code, height?}: run model-authored JavaScript in a sandboxed iframe. Inside the
   iframe a \`ui\` object is available: \`ui.root\` (a container element), \`ui.state\` (the
   last value passed to \`ui.save\`), \`ui.save(value)\` (persist a JSON value across
-  remounts), \`ui.setHeight(px)\`. No network access and no same-origin access. Code is
+  remounts), \`ui.setHeight(px)\`. It also shares the block's named scope:
+  \`ui.vars\` (live object of named values), \`ui.getVar(name)\`, \`ui.setVar(name, value)\`
+  (writes the named scope — other primitives update), \`ui.onVars(cb)\` (called after a change).
+  No network access and no same-origin access. Code is
   vanilla JS (no React/JSX), max 64 KiB. Example:
   {"type":"Js","code":"const b=document.createElement('button');b.textContent='Count: '+(ui.state.n||0);b.onclick=()=>{ui.state.n=(ui.state.n||0)+1;b.textContent='Count: '+ui.state.n;ui.save(ui.state)};ui.root.appendChild(b)","height":60}
 

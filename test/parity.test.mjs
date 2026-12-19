@@ -88,6 +88,10 @@ const SAMPLES = [
   { type: 'Html' },
   { type: 'Html', html: '  ' },
   { type: 'Html', html: '<b>x</b>', height: 'tall' },
+  { type: 'Button', label: '+1', set: { n: 'n + 1' } },
+  { type: 'Button', set: {} },
+  { type: 'Button', set: { n: 'n +' } },
+  { type: 'Text', text: 'x', set: { n: 1 } },
 ]
 
 test('host and client validators agree on every sample', () => {

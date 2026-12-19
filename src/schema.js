@@ -146,6 +146,21 @@ export function validateTree(root) {
       if (typeof v !== 'string' || v.trim() === '') bad(path + '.action.' + known[0], 'must be a non-empty string')
       else if (v.length > 2000) bad(path + '.action.' + known[0], 'must be under 2000 characters')
     }
+    /* ---------------------------- v0.13 declarative set ---------------------------- */
+    if (node.set !== undefined) {
+      if (node.type !== 'Button') bad(path + '.set', 'only a Button node may carry a set')
+      if (!isObject(node.set)) bad(path + '.set', 'must be an object')
+      else {
+        const sk = Object.keys(node.set)
+        if (sk.length === 0) bad(path + '.set', 'must have at least one entry')
+        for (const k of sk) {
+          if (!IDENT_RE.test(k) || DANGEROUS_KEYS.has(k)) bad(path + '.set.' + k, 'must be an identifier (letters, digits, _ or $)')
+          const sv = node.set[k]
+          if (typeof sv === 'string') { const sp = exprProblem(sv); if (sp) bad(path + '.set.' + k, sp) }
+          else if (typeof sv !== 'number' && typeof sv !== 'boolean' && sv !== null) bad(path + '.set.' + k, 'must be an expression string or a JSON literal')
+        }
+      }
+    }
     /* ---------------------------- v0.12 Html ---------------------------- */
     if (node.type === 'Html') {
       if (typeof node.html !== 'string' || node.html.trim() === '') bad(path + '.html', 'must be a non-empty HTML string')

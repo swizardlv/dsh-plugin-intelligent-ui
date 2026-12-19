@@ -415,6 +415,21 @@ window.__ModuleLoader__.load({
           if (typeof v !== 'string' || v.trim() === '') bad(path + '.action.' + known[0], 'must be a non-empty string')
           else if (v.length > 2000) bad(path + '.action.' + known[0], 'must be under 2000 characters')
         }
+        /* -------------------------- v0.13 declarative set -------------------------- */
+        if (node.set !== undefined) {
+          if (node.type !== 'Button') bad(path + '.set', 'only a Button node may carry a set')
+          if (!isObject(node.set)) bad(path + '.set', 'must be an object')
+          else {
+            const sk = Object.keys(node.set)
+            if (sk.length === 0) bad(path + '.set', 'must have at least one entry')
+            for (const k of sk) {
+              if (!IDENT_RE.test(k) || DANGEROUS_KEYS.has(k)) bad(path + '.set.' + k, 'must be an identifier (letters, digits, _ or $)')
+              const sv = node.set[k]
+              if (typeof sv === 'string') { const sp = exprProblem(sv); if (sp) bad(path + '.set.' + k, sp) }
+              else if (typeof sv !== 'number' && typeof sv !== 'boolean' && sv !== null) bad(path + '.set.' + k, 'must be an expression string or a JSON literal')
+            }
+          }
+        }
         /* -------------------------- v0.12 Html -------------------------- */
         if (node.type === 'Html') {
           if (typeof node.html !== 'string' || node.html.trim() === '') bad(path + '.html', 'must be a non-empty HTML string')
@@ -866,13 +881,37 @@ window.__ModuleLoader__.load({
       return undefined
     }
 
+    /**
+     * v0.13 — a Button's declarative write: `set: {n: "n + 1", on: true}`.
+     * Each value is an expression (string) evaluated against the block scope, or a
+     * JSON literal; the result is written to that named variable via named.set.
+     * Every expression sees the same (pre-click) scope snapshot.
+     * @returns {boolean} whether anything was applied.
+     */
+    function applyButtonSet(set, named) {
+      if (!isObject(set) || !named || typeof named.set !== 'function') return false
+      const scope = named.scope || {}
+      let any = false
+      for (const k of Object.keys(set)) {
+        if (!IDENT_RE.test(k) || DANGEROUS_KEYS.has(k)) continue
+        const spec = set[k]
+        const val = typeof spec === 'string' ? evalExpr(spec, scope) : spec
+        named.set(k, val)
+        any = true
+      }
+      return any
+    }
+
     function Button({ node }) {
       const env = useContext(ActionsContext) || {}
+      const named = useContext(NamedContext)
       const [n, setN] = useState(0)
       const [status, setStatus] = useState('')
       const action = node.action
+      const hasSet = isObject(node.set) && Object.keys(node.set).length > 0
       const onClick = () => {
-        if (action === undefined) { setN(n + 1); return }
+        if (hasSet) applyButtonSet(node.set, named)
+        if (action === undefined) { if (!hasSet) setN(n + 1); return }
         if (status === 'working') return
         setStatus('working')
         try {
@@ -884,8 +923,9 @@ window.__ModuleLoader__.load({
       }
       const text = toText(node.label) || 'Button'
       return h('button', { type: 'button', onClick, className: 'iui-btn',
-        'data-action': action ? Object.keys(action)[0] : undefined },
-      text, action === undefined ? (n > 0 ? ' ×' + n : '') : null,
+        'data-action': action ? Object.keys(action)[0] : undefined,
+        'data-set': hasSet ? '1' : undefined },
+      text, action === undefined && !hasSet ? (n > 0 ? ' ×' + n : '') : null,
       status && status !== 'working' ? h('span', { role: 'status', className: 'iui-btn-status' }, status) : null)
     }
 
@@ -1103,10 +1143,19 @@ window.__ModuleLoader__.load({
       return String(code).replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--')
     }
 
-    /** Build the srcdoc HTML for a Js node (identical logic to src/sandbox.js). */
-    function buildSandboxDocument(code, initialState, themeCss) {
+    /**
+     * Build the srcdoc HTML for a Js node (identical logic to src/sandbox.js).
+     * v0.13 — `vars` is the host named-scope snapshot: inside the iframe the code
+     * can read it (`ui.vars` / `ui.getVar(name)`), write it (`ui.setVar(name, value)`,
+     * posted back to the host → the block's named scope → other primitives), and
+     * subscribe to changes (`ui.onVars(cb)` via a host `{__intelligent_ui_host:true,
+     * type:'vars'}` message).
+     */
+    function buildSandboxDocument(code, initialState, themeCss, vars) {
       const stateJson = JSON.stringify(initialState === undefined ? null : initialState)
       const safeState = stateJson.replace(/</g, '\\u003c')
+      const varsJson = JSON.stringify(vars && typeof vars === 'object' ? vars : {})
+      const safeVars = varsJson.replace(/</g, '\\u003c')
       return [
         '<!doctype html><html><head><meta charset="utf-8">',
         '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; img-src data:">',
@@ -1117,11 +1166,17 @@ window.__ModuleLoader__.load({
         '#app{padding:2px 0}', '*{box-sizing:border-box}', '</style></head><body><div id="app"></div>',
         '<script>', '(function(){',
         'var state = ', safeState, ';',
+        'var vars = ', safeVars, ';',
         'var root = document.getElementById("app");',
         'function post(m){ try { parent.postMessage(Object.assign({__intelligent_ui: true}, m), "*") } catch (e) {} }',
-        'var ui = {', '  root: root,', '  state: state,',
+        'var varListeners = [];',
+        'var ui = {', '  root: root,', '  state: state,', '  vars: vars,',
+        '  getVar: function(name){ return vars[name] },',
+        '  setVar: function(name, value){ post({ type: "setVar", name: name, value: value }) },',
+        '  onVars: function(cb){ if (typeof cb === "function") varListeners.push(cb); },',
         '  save: function(value){ post({ type: "save", value: value }) },',
         '  setHeight: function(px){ post({ type: "setHeight", px: px }) },', '};',
+        'window.addEventListener("message", function(ev){ var d = ev.data; if (!d || d.__intelligent_ui_host !== true || d.type !== "vars") return; vars = d.vars || {}; ui.vars = vars; for (var i = 0; i < varListeners.length; i++) { try { varListeners[i](vars) } catch (e) {} } });',
         'window.ui = ui;', 'try {', '  (function(ui){', escapeScript(code), '\n})(ui);',
         '  post({ type: "ready" });', '} catch (err) {',
         '  post({ type: "error", message: String(err && err.message || err) });', '}',
@@ -1160,7 +1215,19 @@ window.__ModuleLoader__.load({
       const [error, setError] = useState('')
       const sessionId = useContext(SessionContext)
       const initial = cacheGet(stateKey) !== undefined ? cacheGet(stateKey) : readPersisted(sessionId, stateKey)
-      const srcdoc = useMemo(() => buildSandboxDocument(code, initial, themeTokenSnapshot()), [code, stateKey])
+      /* v0.13 — the Js bridge: the block's named scope is visible inside the iframe
+       * (ui.vars / ui.getVar / ui.setVar / ui.onVars). The initial snapshot is read at
+       * srcdoc build time via a ref so named changes NEVER rebuild the iframe. */
+      const named = useContext(NamedContext)
+      const namedVars = named && named.values ? named.values : {}
+      const varsRef = useRef(namedVars)
+      varsRef.current = namedVars
+      const srcdoc = useMemo(() => buildSandboxDocument(code, initial, themeTokenSnapshot(), varsRef.current), [code, stateKey])
+      const postVars = () => {
+        const frame = iframeRef.current
+        if (!frame || !frame.contentWindow) return
+        try { frame.contentWindow.postMessage({ __intelligent_ui_host: true, type: 'vars', vars: namedVars || {} }, '*') } catch (e) { /* ignore */ }
+      }
       useEffect(() => {
         const onMessage = (ev) => {
           const frame = iframeRef.current
@@ -1175,16 +1242,25 @@ window.__ModuleLoader__.load({
             if (px > 0) setHeight(Math.min(JS_HEIGHT.max, Math.max(JS_HEIGHT.min, px)))
           } else if (data.type === 'error') {
             setError(toText(data.message).slice(0, 200))
+          } else if (data.type === 'setVar') {
+            /* v0.13 — ui.setVar(name, value) → the block's named scope (other primitives read it) */
+            if (!named || typeof named.set !== 'function') return
+            const name = data.name
+            if (typeof name !== 'string' || !IDENT_RE.test(name) || DANGEROUS_KEYS.has(name)) return
+            const v = validateSavedState(data.value)
+            if (v.ok) named.set(name, v.value)
           }
         }
         window.addEventListener('message', onMessage)
         return () => window.removeEventListener('message', onMessage)
-      }, [stateKey])
-      return h('div', { style: { ...box } },
+      }, [stateKey, named])
+      /* push the named scope into the iframe whenever it changes (and after a reload) */
+      useEffect(() => { postVars() }, [namedVars])
+      return h('div', null,
         h('iframe', {
           ref: iframeRef, title: 'intelligent-ui interactive script', srcDoc: srcdoc,
           sandbox: 'allow-scripts', className: 'iui-iframe',
-          style: { height: height + 'px' },
+          style: { height: height + 'px' }, onLoad: postVars,
         }),
         error ? h('div', { role: 'status', style: { fontSize: '12px', color: C.dim, marginTop: '4px' } }, 'intelligent-ui: script error — ' + error) : null)
     }
@@ -1433,7 +1509,11 @@ window.__ModuleLoader__.load({
           writePersisted(sessionId, block + '|$named', next)
           return next
         }),
-      }), [named, sessionId, block])
+        /* v0.13 — the whole named scope (for the Js bridge `ui.vars`) and the
+         * evaluated scope (for a Button's `set` expressions). */
+        values: named,
+        scope,
+      }), [named, sessionId, block, scope])
       /* v0.8 — prefetch Image srcs from the (possibly partial) tree. */
       useEffect(() => { if (parsed.ok) prefetchImages(parsed.tree) }, [parsed])
       /* v0.11 — read the Host compile projection: useProjection is a slot standard
@@ -1480,7 +1560,7 @@ window.__ModuleLoader__.load({
       __test: { parseTree, parsePartialTree, tryClosePrefix, blockIdOf, validateTree, LIMITS, TYPES, metaTitle, stateCache, blockHash, hashText, cacheGet, cacheSet, buildSandboxDocument, escapeScript, validateSavedState, readSessionState, readPersisted, writePersisted, LS_PREFIX, LS_MAX_KEYS, runButtonAction, ActionsContext, setClientRuntime: (v) => { clientRuntime = v },
         tokenizeExpr, parseExpr, evaluateAst, evalExpr, interpolate, templateProblem, exprProblem, collectStaticVars, bindNodes, bindNode, NamedContext, readNamed, nodeKey,
         prefetchImages, prefetchedImages, getPartialFail: () => lastPartialFail, resetPartialFail: () => { lastPartialFail = null },
-        IUI_CSS, StyleLayer, buildHtmlDocument, HTML_BASE_CSS, HTML_HEIGHT },
+        IUI_CSS, StyleLayer, buildHtmlDocument, HTML_BASE_CSS, HTML_HEIGHT, applyButtonSet },
     }
   },
 })
