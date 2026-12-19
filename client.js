@@ -312,11 +312,52 @@ window.__ModuleLoader__.load({
     /** A stable per-fence prefix for the state cache (same block → same prefix). */
     function blockHash(code) { return hashText(String(code)) }
 
-    /** Read/write one primitive's state in the cache by a stable node hash. */
+    /* ------------------------------------------------------------------ *
+     *  v0.4 — persistence: localStorage, keyed per session + block key     *
+     * ------------------------------------------------------------------ */
+
+    const LS_PREFIX = 'dsh-intelligent-ui:v1:'
+    const LS_MAX_KEYS = 200
+
+    /** Read the whole persisted object for one session (or an empty object). */
+    function readSessionState(sessionId) {
+      try {
+        const raw = localStorage.getItem(LS_PREFIX + sessionId)
+        if (!raw) return {}
+        const v = JSON.parse(raw)
+        return v && typeof v === 'object' && !Array.isArray(v) ? v : {}
+      } catch (e) { return {} }
+    }
+
+    /** Read one persisted value for this session+key; undefined when absent. */
+    function readPersisted(sessionId, key) {
+      const v = readSessionState(sessionId)[key]
+      return v === undefined ? undefined : v
+    }
+
+    /** Persist one value; the session object is capped at LS_MAX_KEYS (oldest keys drop). */
+    function writePersisted(sessionId, key, value) {
+      try {
+        const all = readSessionState(sessionId)
+        all[key] = value
+        const keys = Object.keys(all)
+        while (keys.length > LS_MAX_KEYS) delete all[keys.shift()]
+        localStorage.setItem(LS_PREFIX + sessionId, JSON.stringify(all))
+        return true
+      } catch (e) { return false }
+    }
+
+    /** Read/write one primitive's state in the in-memory cache by a stable node hash. */
     function useCachedState(block, node, initial) {
+      const sessionId = useContext(SessionContext)
       const key = block + '|' + hashText(JSON.stringify(node))
-      const [value, setValue] = useState(() => (cacheGet(key) === undefined ? initial : cacheGet(key)))
-      return [value, (v) => { cacheSet(key, v); setValue(v) }]
+      const [value, setValue] = useState(() => {
+        const c = cacheGet(key)
+        if (c !== undefined) return c
+        const p = readPersisted(sessionId, key)
+        return p === undefined ? initial : p
+      })
+      return [value, (v) => { cacheSet(key, v); writePersisted(sessionId, key, v); setValue(v) }]
     }
 
     /* ------------------------------------------------------------------ *
@@ -324,6 +365,7 @@ window.__ModuleLoader__.load({
      * ------------------------------------------------------------------ */
 
     const BlockContext = React.createContext('')
+    const SessionContext = React.createContext('')
 
     /* ------------------------------------------------------------------ *
      *  v0.2 primitives                                                    *
@@ -435,7 +477,9 @@ window.__ModuleLoader__.load({
       const stateKey = block + '|' + hashText(JSON.stringify(node))
       const [height, setHeight] = useState(Math.min(JS_HEIGHT.max, Math.max(JS_HEIGHT.min, num(node.height, JS_HEIGHT.default))))
       const [error, setError] = useState('')
-      const srcdoc = useMemo(() => buildSandboxDocument(code, cacheGet(stateKey), themeTokenSnapshot()), [code, stateKey])
+      const sessionId = useContext(SessionContext)
+      const initial = cacheGet(stateKey) !== undefined ? cacheGet(stateKey) : readPersisted(sessionId, stateKey)
+      const srcdoc = useMemo(() => buildSandboxDocument(code, initial, themeTokenSnapshot()), [code, stateKey])
       useEffect(() => {
         const onMessage = (ev) => {
           const frame = iframeRef.current
@@ -444,7 +488,7 @@ window.__ModuleLoader__.load({
           if (!data || data.__intelligent_ui !== true) return
           if (data.type === 'save') {
             const v = validateSavedState(data.value)
-            if (v.ok) cacheSet(stateKey, v.value)
+            if (v.ok) { cacheSet(stateKey, v.value); writePersisted(sessionId, stateKey, v.value) }
           } else if (data.type === 'setHeight') {
             const px = num(data.px, 0)
             if (px > 0) setHeight(Math.min(JS_HEIGHT.max, Math.max(JS_HEIGHT.min, px)))
@@ -504,13 +548,15 @@ window.__ModuleLoader__.load({
             'intelligent-ui: could not render this block — ' + parsed.reason))
       }
       const title = metaTitle(meta)
+      const sessionId = typeof props.sessionId === 'string' ? props.sessionId : ''
       return h(FenceErrorBoundary, { fallback: children },
-        h(BlockContext.Provider, { value: block },
-          h('div', { style: { padding: '8px 0' } },
-            title ? h('div', { style: { fontSize: '12px', color: C.dim, marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' } },
-              h('span', { style: { fontSize: '10px', letterSpacing: '.04em', textTransform: 'uppercase', border: '0.5px solid ' + C.line2, borderRadius: '4px', padding: '0 4px', color: C.dim } }, 'intelligent-ui'),
-              h('span', null, title)) : null,
-            renderNode(parsed.tree))))
+        h(SessionContext.Provider, { value: sessionId },
+          h(BlockContext.Provider, { value: block },
+            h('div', { style: { padding: '8px 0' } },
+              title ? h('div', { style: { fontSize: '12px', color: C.dim, marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' } },
+                h('span', { style: { fontSize: '10px', letterSpacing: '.04em', textTransform: 'uppercase', border: '0.5px solid ' + C.line2, borderRadius: '4px', padding: '0 4px', color: C.dim } }, 'intelligent-ui'),
+                h('span', null, title)) : null,
+              renderNode(parsed.tree)))))
     }
 
     return {
@@ -523,7 +569,7 @@ window.__ModuleLoader__.load({
         }, IntelligentUiFence))
       },
       // Exposed for unit tests only; not part of the plugin contract.
-      __test: { parseTree, validateTree, LIMITS, TYPES, metaTitle, stateCache, blockHash, hashText, cacheGet, cacheSet, buildSandboxDocument, escapeScript, validateSavedState },
+      __test: { parseTree, validateTree, LIMITS, TYPES, metaTitle, stateCache, blockHash, hashText, cacheGet, cacheSet, buildSandboxDocument, escapeScript, validateSavedState, readSessionState, readPersisted, writePersisted, LS_PREFIX, LS_MAX_KEYS },
     }
   },
 })

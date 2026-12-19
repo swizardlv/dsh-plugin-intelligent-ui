@@ -100,7 +100,17 @@ It is vanilla JS (no React/JSX). An exception inside the iframe shows a small
   ```` ```intelligent-ui title="My chart" ```` — for a small caption bar.
 - **Interaction state survives a remount**: Slider / Toggle / Tabs remember
   their value for the same block content in a bounded in-memory cache
-  (200 entries). A page reload clears it.
+  (200 entries).
+
+### v0.4 — state that survives a page reload
+
+Interaction state is also written to the page's `localStorage`, keyed by
+`sessionId` + the block content: after a reload (or reopening the session),
+the slider you dragged and the Js widget's `ui.state` read back the last
+value. Stored under `dsh-intelligent-ui:v1:<sessionId>` (JSON object, at most
+200 keys per session; oldest drop first). Storage failures (quota, private
+mode) are swallowed — the in-memory cache still works. This is per-browser
+and per-session; it is not synced between devices.
 
 ## Install
 

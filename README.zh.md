@@ -86,7 +86,13 @@ cookie、存储），CSP `default-src 'none'`（无网络）。iframe 里只有�
 - **块标题**：在 info string 里写 `title="…"` ——
   ```` ```intelligent-ui title="我的图表" ```` —— 会在块上方显示一行小标题。
 - **交互状态跨重挂保持**：Slider / Toggle / Tabs 对同一块内容记住用户拖过的值（内存缓存，上限 200 条）。
-  刷新页面会清空。
+
+### v0.4 —— 刷新页面后状态还在
+
+交互状态同时写进页面的 `localStorage`，按 `sessionId` + 块内容作键：刷新页面或重开会话后，
+你拖过的滑块、Js 组件的 `ui.state` 都读回上次的值。存在 `dsh-intelligent-ui:v1:<sessionId>`
+下（JSON object，每 session 最多 200 条，超了丢最老的）。存储失败（配额、隐私模式）会被吞掉——
+内存缓存照常工作。这是按浏览器、按会话的，不跨设备同步。
 
 ## 安装
 

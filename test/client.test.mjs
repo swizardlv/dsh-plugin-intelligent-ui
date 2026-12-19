@@ -169,12 +169,12 @@ test('IntelligentUiFence wraps a valid tree in an error boundary', () => {
   mod.apply(ctx)
   const out = captured({ code: '{"type":"Heading","text":"hi"}', streaming: false, children: 'CHILD' })
   assert.notEqual(out, 'CHILD')
-  // The outer element is the class error boundary; inside it a BlockContext
-  // provider wraps the padded div.
+  // The outer element is the class error boundary; inside it two context
+  // providers (SessionContext, BlockContext) wrap the padded div.
   assert.equal(typeof out.type, 'function')
-  const provider = out.children[0]
-  assert.equal(provider.type, mod.__test.BlockProvider ?? provider.type)
-  const inner = provider.children[0]
+  const p1 = out.children[0]          // SessionContext.Provider
+  const p2 = p1.children[0]            // BlockContext.Provider
+  const inner = p2.children[0]         // the padded div
   assert.equal(inner.type, 'div')
   // children: [titleBar|null, rendered node]
   assert.equal(inner.children[1].type, mod.__test.TYPES.Heading)
