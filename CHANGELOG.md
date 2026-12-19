@@ -16,7 +16,7 @@ Release notes for each tag are also on GitHub Releases.
 - Fix: the fence called hooks after an early `return`, so a streaming block flipping
   from "not parsable" to "parsable" broke React's hook order. All hooks now run
   unconditionally before any return.
-- Tests: 125 total (adds `test/chart.test.mjs`; parity gains Chart samples).
+- Tests: 126 total (adds `test/chart.test.mjs`; parity gains Chart samples).
 - Design: `docs/superpowers/specs/2026-12-19-intelligent-ui-v0.8-design.md`.
 
 ## v0.7.0 — 2026-12-19

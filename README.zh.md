@@ -148,7 +148,7 @@ plugin_manager action: install_bundle target: /absolute/path/to/dsh-plugin-intel
 ## 开发
 
 ```
-npm test       # node --test — 125 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart
+npm test       # node --test — 126 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart
 npm run check  # 语法检查 + 测试
 ```
 

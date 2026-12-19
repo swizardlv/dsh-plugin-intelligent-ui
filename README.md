@@ -174,7 +174,7 @@ Requires DSH `^0.3.0-rc.3` (`dsh.engines.dsh`).
 ## Development
 
 ```
-npm test     # node --test — 125 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart
+npm test     # node --test — 126 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart
 npm run check  # syntax check + tests
 ```
 
