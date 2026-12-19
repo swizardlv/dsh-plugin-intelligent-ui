@@ -710,7 +710,7 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots'],
       apply(ctx) {
-        clientRuntime = { remote: ctx.remote }
+        clientRuntime = { remote: (typeof ctx.get === 'function' ? ctx.get('remote') : undefined) }
         ctx.slots.inject('conversation.chat.markdown.fence', () => ctx.slots.register({
           name: 'conversation.chat.markdown.fence',
           key: 'intelligent-ui',
