@@ -44,6 +44,11 @@ const SAMPLES = [
   { type: 'Code', text: 'x' },
   { type: 'Badge', text: 'b', tone: 'ok' },
   { type: 'Callout', text: 'x', tone: 'warn' },
+  { type: 'Js', code: 'ui.root.textContent = "x"' },
+  { type: 'Js', code: '' },
+  { type: 'Js' },
+  { type: 'Js', code: '1', height: 200 },
+  { type: 'Js', code: '1', height: 'tall' },
 ]
 
 test('host and client validators agree on every sample', () => {

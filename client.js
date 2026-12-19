@@ -18,7 +18,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
-    const { useState, useMemo, useId, useContext } = React
+    const { useState, useMemo, useId, useContext, useEffect, useRef } = React
 
     /* ------------------------------------------------------------------ *
      *  Schema: validate a JSON component tree and collect problems.       *
@@ -99,6 +99,11 @@ window.__ModuleLoader__.load({
           if (typeof node.src !== 'string' || !/^(https?:\/\/|data:image\/)/i.test(node.src)) {
             bad(path + '.src', 'must be an http(s):// or data:image/ URL')
           }
+        }
+        if (node.type === 'Js') {
+          if (typeof node.code !== 'string' || node.code.trim() === '') bad(path + '.code', 'must be a non-empty string of JavaScript')
+          else if (node.code.length > 64 * 1024) bad(path + '.code', 'must be under 64 KiB')
+          if (node.height !== undefined && (typeof node.height !== 'number' || !Number.isFinite(node.height))) bad(path + '.height', 'must be a finite number')
         }
       }
       visit(root, '$', 0)
@@ -362,8 +367,105 @@ window.__ModuleLoader__.load({
         width: num(node.width, undefined) })
     }
 
+    /* ------------------------------------------------------------------ *
+     *  v0.3 — Js node: model-authored JS in a sandboxed iframe            *
+     * ------------------------------------------------------------------ */
+
+    const MAX_JS_BYTES = 64 * 1024
+    const MAX_STATE_BYTES = 16 * 1024
+    const JS_HEIGHT = { min: 60, max: 600, default: 140 }
+
+    /** Escape text so it can sit inside a <script> block without closing it. */
+    function escapeScript(code) {
+      return String(code).replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--')
+    }
+
+    /** Build the srcdoc HTML for a Js node (identical logic to src/sandbox.js). */
+    function buildSandboxDocument(code, initialState, themeCss) {
+      const stateJson = JSON.stringify(initialState === undefined ? null : initialState)
+      const safeState = stateJson.replace(/</g, '\\u003c')
+      return [
+        '<!doctype html><html><head><meta charset="utf-8">',
+        '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; img-src data:">',
+        '<meta name="viewport" content="width=device-width,initial-scale=1">',
+        '<style>', themeCss || '',
+        'html,body{margin:0;padding:0;background:transparent}',
+        'body{font-family:var(--dsw-font-family, system-ui, -apple-system, "Segoe UI", sans-serif);font-size:13px;line-height:1.6;color:var(--dsw-alias-label-primary, #111);}',
+        '#app{padding:2px 0}', '*{box-sizing:border-box}', '</style></head><body><div id="app"></div>',
+        '<script>', '(function(){',
+        'var state = ', safeState, ';',
+        'var root = document.getElementById("app");',
+        'function post(m){ try { parent.postMessage(Object.assign({__intelligent_ui: true}, m), "*") } catch (e) {} }',
+        'var ui = {', '  root: root,', '  state: state,',
+        '  save: function(value){ post({ type: "save", value: value }) },',
+        '  setHeight: function(px){ post({ type: "setHeight", px: px }) },', '};',
+        'window.ui = ui;', 'try {', '  (function(ui){', escapeScript(code), '\n})(ui);',
+        '  post({ type: "ready" });', '} catch (err) {',
+        '  post({ type: "error", message: String(err && err.message || err) });', '}',
+        '})();', '</script></body></html>',
+      ].join('')
+    }
+
+    /** Validate a state value from the iframe: JSON, serialized size ≤ MAX_STATE_BYTES. */
+    function validateSavedState(value) {
+      let text
+      try { text = JSON.stringify(value) } catch (e) { return { ok: false, reason: 'state is not JSON-serializable' } }
+      if (text === undefined) return { ok: false, reason: 'state is not JSON' }
+      if (text.length > MAX_STATE_BYTES) return { ok: false, reason: 'state is too large (over ' + MAX_STATE_BYTES + ' bytes)' }
+      return { ok: true, value: JSON.parse(text) }
+    }
+
+    /** Snapshot the host's theme custom properties so the iframe's CSS variables resolve. */
+    function themeTokenSnapshot() {
+      const names = ['--dsw-font-family', '--ds-font-family-code', '--dsw-alias-label-primary', '--dsw-alias-label-secondary',
+        '--dsw-alias-label-tertiary', '--dsw-alias-bg-layer-1', '--dsw-alias-bg-layer-2', '--dsw-alias-border-l1',
+        '--dsw-alias-border-l2', '--dsw-alias-link', '--dsw-alias-state-success-primary', '--dsw-alias-state-warn-primary',
+        '--dsw-alias-state-error-primary', '--dsw-radius-sm', '--dsw-radius-md', '--dsw-radius-lg']
+      try {
+        const cs = getComputedStyle(document.body)
+        return ':root{' + names.map(n => n + ':' + cs.getPropertyValue(n).trim()).join(';') + '}'
+      } catch (e) { return '' }
+    }
+
+    /** The sandboxed JS widget: iframe sandbox="allow-scripts", CSP default-src 'none'. */
+    function Js({ node }) {
+      const block = useContext(BlockContext)
+      const iframeRef = useRef(null)
+      const code = toText(node.code)
+      const stateKey = block + '|' + hashText(JSON.stringify(node))
+      const [height, setHeight] = useState(Math.min(JS_HEIGHT.max, Math.max(JS_HEIGHT.min, num(node.height, JS_HEIGHT.default))))
+      const [error, setError] = useState('')
+      const srcdoc = useMemo(() => buildSandboxDocument(code, cacheGet(stateKey), themeTokenSnapshot()), [code, stateKey])
+      useEffect(() => {
+        const onMessage = (ev) => {
+          const frame = iframeRef.current
+          if (!frame || ev.source !== frame.contentWindow) return
+          const data = ev.data
+          if (!data || data.__intelligent_ui !== true) return
+          if (data.type === 'save') {
+            const v = validateSavedState(data.value)
+            if (v.ok) cacheSet(stateKey, v.value)
+          } else if (data.type === 'setHeight') {
+            const px = num(data.px, 0)
+            if (px > 0) setHeight(Math.min(JS_HEIGHT.max, Math.max(JS_HEIGHT.min, px)))
+          } else if (data.type === 'error') {
+            setError(toText(data.message).slice(0, 200))
+          }
+        }
+        window.addEventListener('message', onMessage)
+        return () => window.removeEventListener('message', onMessage)
+      }, [stateKey])
+      return h('div', { style: { ...box } },
+        h('iframe', {
+          ref: iframeRef, title: 'intelligent-ui interactive script', srcDoc: srcdoc,
+          sandbox: 'allow-scripts',
+          style: { width: '100%', height: height + 'px', border: '0.5px solid ' + C.line2, borderRadius: 'var(--dsw-radius-sm)', background: 'transparent', display: 'block' },
+        }),
+        error ? h('div', { role: 'status', style: { fontSize: '12px', color: C.dim, marginTop: '4px' } }, 'intelligent-ui: script error — ' + error) : null)
+    }
+
     const TYPES = { Stack, Row, Card, Heading, Text, Callout, Badge, Stat, KeyValue, Table, Bar, Slider, Toggle, Tabs, Button,
-      List, Code, Progress, Accordion, Image }
+      List, Code, Progress, Accordion, Image, Js }
 
     /** Render one node (an unknown type shows a small muted placeholder, never a crash). */
     function renderNode(node) {
@@ -421,7 +523,7 @@ window.__ModuleLoader__.load({
         }, IntelligentUiFence))
       },
       // Exposed for unit tests only; not part of the plugin contract.
-      __test: { parseTree, validateTree, LIMITS, TYPES, metaTitle, stateCache, blockHash, hashText, cacheGet, cacheSet },
+      __test: { parseTree, validateTree, LIMITS, TYPES, metaTitle, stateCache, blockHash, hashText, cacheGet, cacheSet, buildSandboxDocument, escapeScript, validateSavedState },
     }
   },
 })

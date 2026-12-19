@@ -28,7 +28,7 @@ test('the guide names the fence language and every primitive type (incl. v0.2)',
   assert.match(FORMAT_GUIDE, /intelligent-ui/)
   for (const t of ['Stack', 'Row', 'Card', 'Heading', 'Text', 'Callout', 'Badge', 'Stat',
     'KeyValue', 'Table', 'Bar', 'Slider', 'Toggle', 'Tabs', 'Button',
-    'List', 'Code', 'Progress', 'Accordion', 'Image']) {
+    'List', 'Code', 'Progress', 'Accordion', 'Image', 'Js']) {
     assert.match(FORMAT_GUIDE, new RegExp('\\b' + t + '\\b'), 'guide mentions ' + t)
   }
   assert.match(FORMAT_GUIDE, /intelligent_ui_check/)
@@ -85,6 +85,13 @@ test('checkBlock accepts the v0.2 primitives', () => {
     const r = checkBlock(block)
     assert.equal(r.ok, true, 'case ' + i + ': ' + JSON.stringify(r.problems))
   }
+})
+
+test('checkBlock accepts a Js node and rejects one without code', () => {
+  assert.equal(checkBlock('{"type":"Js","code":"ui.root.textContent = 1"}').ok, true)
+  const r = checkBlock('{"type":"Js"}')
+  assert.equal(r.ok, false)
+  assert.match(r.problems[0], /\.code/)
 })
 
 test('checkBlock rejects an Image src that is not http(s) or data:image', () => {

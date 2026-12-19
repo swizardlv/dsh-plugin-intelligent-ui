@@ -188,3 +188,46 @@ test('stateCache is bounded to 200 entries', () => {
   assert.equal(cache.size, 200)
   cache.clear()
 })
+
+/* ---------------------------- v0.3 ---------------------------- */
+
+test('Js renders an iframe with sandbox="allow-scripts" and no allow-same-origin', () => {
+  const out = html({ type: 'Js', code: 'ui.root.textContent = "hi"', height: 200 })
+  assert.match(out, /<iframe /)
+  assert.match(out, /sandbox="allow-scripts"/)
+  assert.doesNotMatch(out, /allow-same-origin/)
+  assert.doesNotMatch(out, /allow-forms|allow-popups|allow-top-navigation/)
+  assert.match(out, /srcDoc=|srcdoc=/) // react-dom emits srcdoc lowercase in HTML
+  assert.match(out, /height:200px/)
+})
+
+test('Js iframe srcdoc carries the CSP and the ui API; model code is embedded after escaping', () => {
+  const out = html({ type: 'Js', code: 'const s = "</script><b>x</b>"; ui.root.textContent = s' })
+  assert.match(out, /Content-Security-Policy/)
+  assert.match(out, /default-src &#x27;none&#x27;|default-src 'none'/)
+  // the iframe title for a11y
+  assert.match(out, /title="intelligent-ui interactive script"/)
+  // the escaped closing tag is still present as text in the srcdoc attribute (escaped by React)
+  assert.doesNotMatch(out, /<\/script><b>x<\/b>/)
+})
+
+test('Js clamps height and defaults to 140', () => {
+  const out1 = html({ type: 'Js', code: '1' })
+  assert.match(out1, /height:140px/)
+  const out2 = html({ type: 'Js', code: '1', height: 5000 })
+  assert.match(out2, /height:600px/)
+  const out3 = html({ type: 'Js', code: '1', height: 2 })
+  assert.match(out3, /height:60px/)
+})
+
+test('Js with empty code is rejected by validateTree (reason note)', () => {
+  const out = html({ type: 'Js', code: '' })
+  assert.match(out, /role="status"/)
+  assert.match(out, /\.code/)
+})
+
+test('a valid Js tree passes parseTree', () => {
+  const { parseTree } = mod.__test
+  const r = parseTree(JSON.stringify({ type: 'Stack', children: [{ type: 'Js', code: 'ui.root.textContent = "x"' }] }))
+  assert.equal(r.ok, true)
+})

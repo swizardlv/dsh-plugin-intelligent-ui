@@ -16,7 +16,7 @@ export const TONES = new Set(['info', 'ok', 'warn', 'err'])
 export const TYPES = [
   'Stack', 'Row', 'Card', 'Heading', 'Text', 'Callout', 'Badge', 'Stat', 'KeyValue',
   'Table', 'Bar', 'Slider', 'Toggle', 'Tabs', 'Button',
-  'List', 'Code', 'Progress', 'Accordion', 'Image',
+  'List', 'Code', 'Progress', 'Accordion', 'Image', 'Js',
 ]
 
 /** A plain object, not null and not an array. */
@@ -82,6 +82,11 @@ export function validateTree(root) {
       if (typeof node.src !== 'string' || !/^(https?:\/\/|data:image\/)/i.test(node.src)) {
         bad(path + '.src', 'must be an http(s):// or data:image/ URL')
       }
+    }
+    if (node.type === 'Js') {
+      if (typeof node.code !== 'string' || node.code.trim() === '') bad(path + '.code', 'must be a non-empty string of JavaScript')
+      else if (node.code.length > 64 * 1024) bad(path + '.code', 'must be under 64 KiB')
+      if (node.height !== undefined && (typeof node.height !== 'number' || !Number.isFinite(node.height))) bad(path + '.height', 'must be a finite number')
     }
   }
   visit(root, '$', 0)

@@ -53,14 +53,21 @@ The root is one node object with a \`type\` field. Layout nodes carry
 - Toggle {label, value?}: interactive checkbox
 - Tabs {tabs: [{label, children}]}: interactive tab strip
 - Button {label}: demo button with a local counter
+- Js {code, height?}: run model-authored JavaScript in a sandboxed iframe. Inside the
+  iframe a \`ui\` object is available: \`ui.root\` (a container element), \`ui.state\` (the
+  last value passed to \`ui.save\`), \`ui.save(value)\` (persist a JSON value across
+  remounts), \`ui.setHeight(px)\`. No network access and no same-origin access. Code is
+  vanilla JS (no React/JSX), max 64 KiB. Example:
+  {"type":"Js","code":"const b=document.createElement('button');b.textContent='Count: '+(ui.state.n||0);b.onclick=()=>{ui.state.n=(ui.state.n||0)+1;b.textContent='Count: '+ui.state.n;ui.save(ui.state)};ui.root.appendChild(b)","height":60}
 
 Optional: put a title in the fence info string — \`\`\`intelligent-ui title="My chart" —
 to add a small caption above the block.
 
 Rules: the JSON must parse exactly as written (double quotes, no trailing
-commas). Keep the block small — under 300 nodes and 32 KiB. Do not put
-JavaScript in it: a block is data only. An unknown type shows a placeholder;
-a malformed block or an unfinished stream shows the raw code block instead.
+commas). Keep the block small — under 300 nodes and 32 KiB. Apart from a Js
+node's \`code\` string, a block is data only — no scripts in other fields.
+An unknown type shows a placeholder; a malformed block or an unfinished
+stream shows the raw code block instead.
 Before writing a large or tricky block you can call the intelligent_ui_check
 tool with its JSON text to see the problems it would report.`
 

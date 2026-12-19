@@ -71,6 +71,27 @@ It is not affiliated with OpenAI.
 | `Progress` | `label?`, `value`, `max?` |
 | `Accordion` | `items: [{title, children}]` |
 | `Image` | `src` (http(s):// or data:image/ URL), `alt?`, `width?` |
+| `Js` | `code` (vanilla JS, ≤ 64 KiB), `height?` — runs in a sandboxed iframe |
+
+### v0.3 — sandboxed JavaScript (`Js`)
+
+A `Js` node runs model-authored JavaScript inside `<iframe sandbox="allow-scripts">`
+(opaque origin — no access to the DSH page, cookies or storage) with a CSP of
+`default-src 'none'` (no network). Inside the iframe the code gets one object:
+
+| member | meaning |
+|---|---|
+| `ui.root` | a container element to fill |
+| `ui.state` | the last value given to `ui.save` (or `null`) |
+| `ui.save(value)` | persist a JSON value (≤ 16 KiB) across remounts of this block |
+| `ui.setHeight(px)` | ask the host to resize the iframe (60–600) |
+
+```intelligent-ui
+{"type":"Js","height":60,"code":"var b=document.createElement('button');b.textContent='Count: '+(ui.state&&ui.state.n||0);b.onclick=function(){b.textContent='Count: '+((ui.state.n=(ui.state&&ui.state.n||0)+1))};ui.save({n:0});ui.root.appendChild(b)"}
+```
+
+It is vanilla JS (no React/JSX). An exception inside the iframe shows a small
+`script error` note under the frame; the rest of the answer is unaffected.
 
 ### v0.2 additions
 
