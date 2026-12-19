@@ -533,6 +533,14 @@
   → validateTree(tree)                        // 同一套 schema，host 与 client 两份一致
   → bindNodes(tree, scope)                    // when / Each / {{ expr }}
   → renderNode(tree)                          // 29 个 React 原语</pre>
+
+  <h3>模型什么时候会用它？</h3>
+  <p>插件启用后，Host 为每个 session 注册两样东西：<code>intelligent-ui:format</code> 这段 system-prompt
+  section 会被组装进系统提示词（每个 <code>agent/pre-step</code> 都会重建），<code>intelligent_ui_check</code>
+  也在模型的工具列表里。</p>
+  <p>指南开头那句告诉模型：只有当图表、对比或控件能让回答比纯 Markdown 更清楚时，才用
+  <code>intelligent-ui</code> 块 —— 由模型按每次回答自行选择，没有任何东西强制它调用。
+  <code>intelligent_ui_check</code> 是可选的：模型可以在发出前用它检查一个块是否合法。</p>
 </section>
 
 <section id="versions">
