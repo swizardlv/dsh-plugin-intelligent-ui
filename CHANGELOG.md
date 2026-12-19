@@ -3,6 +3,21 @@
 All notable changes to `@swizardlv/dsh-plugin-intelligent-ui`.
 Release notes for each tag are also on GitHub Releases.
 
+## v0.17.0 — 2026-12-19
+
+**JSX-lite structural sugar — `<Tabs><Tab>` and `<Accordion><Section>`.**
+
+- `<Tabs><Tab label="One">…</Tab><Tab label="Two">…</Tab></Tabs>` compiles to
+  `tabs: [{label, children}]`; `<Accordion><Section title="…">…</Section></Accordion>`
+  (also accepts `<Item>`) compiles to `items: [{title, children}]`.
+- Tab / Section / Item are structural wrappers: their text children become
+  `{type:'Text'}` nodes (not the wrapper's `text` field).
+- A mix of wrapper and other children, or a missing label/title, stays a validation
+  problem; the `tabs={[...]}` / `items={[...]}` attribute form still works.
+- `src/jsx.js` + client inline copy (parity); FORMAT_GUIDE JSX-lite section updated.
+- Tests: 206 total (adds `test/jsx-sugar.test.mjs`).
+- Design: `docs/superpowers/specs/2026-12-19-intelligent-ui-v0.17-design.md`.
+
 ## v0.16.0 — 2026-12-19
 
 **Per-`Each` state identity + format eval / token measurement.**

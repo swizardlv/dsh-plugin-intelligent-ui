@@ -763,6 +763,9 @@ window.__ModuleLoader__.load({
 
     const TEXT_FIELD = { Button: 'label' }
 
+    /** v0.17 — structural wrappers (see the Tabs / Accordion sugar in compileJsx). */
+    const STRUCT_WRAPPERS = { Tab: 1, Section: 1, Item: 1 }
+
     /** Read a balanced `{ ... }` group starting at text[i] === '{'; returns its inner text. */
     function readBraces(text, i) {
       let depth = 0
@@ -887,7 +890,8 @@ window.__ModuleLoader__.load({
         let outKids = kids
         if (textKids.length) {
           const joined = textKids.map((k) => k.text).join(' ')
-          if (elKids.length === 0 && node.text === undefined && node.label === undefined) {
+          /* v0.17 — a structural wrapper (Tab / Section) keeps its text as a Text child. */
+          if (elKids.length === 0 && node.text === undefined && node.label === undefined && !STRUCT_WRAPPERS[type]) {
             node[TEXT_FIELD[type] || 'text'] = joined
             outKids = []              // consumed as the text field, not as children
           } else {
@@ -902,6 +906,18 @@ window.__ModuleLoader__.load({
           }
         }
         if (outKids.length) node.children = outKids
+
+        /* v0.17 — structural sugar: <Tabs><Tab label=…>…</Tab></Tabs> → tabs: [...],
+         * <Accordion><Section title=…>…</Section></Accordion> → items: [...] (Section or Item). */
+        if (type === 'Tabs' && Array.isArray(node.children) && node.children.length
+            && node.children.every((k) => k && k.type === 'Tab')) {
+          node.tabs = node.children.map((t) => Object.assign({ label: t.label }, t.label === undefined ? {} : {}, { children: Array.isArray(t.children) ? t.children : [] }))
+          delete node.children
+        } else if (type === 'Accordion' && Array.isArray(node.children) && node.children.length
+            && node.children.every((k) => k && (k.type === 'Section' || k.type === 'Item'))) {
+          node.items = node.children.map((it) => Object.assign({ title: it.title }, it.title === undefined ? {} : {}, { children: Array.isArray(it.children) ? it.children : [] }))
+          delete node.children
+        }
         return node
       }
 

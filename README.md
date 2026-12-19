@@ -94,7 +94,7 @@ Requires DSH `^0.3.0-rc.3` (`dsh.engines.dsh`).
 ## Development
 
 ```
-npm test     # node --test — 199 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart, inputs-security, perf, compile, design, bridge, expr2, jsx, each-state
+npm test     # node --test — 206 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart, inputs-security, perf, compile, design, bridge, expr2, jsx, each-state, jsx-sugar
 npm run check  # syntax check + tests
 ```
 
@@ -105,6 +105,25 @@ MIT — see [LICENSE](LICENSE).
 ## Release notes
 
 Version history, newest first. Each version has a detail section in the [CHANGELOG](CHANGELOG.md).
+
+### v0.17 — JSX-lite structural sugar for Tabs / Accordion
+
+```
+<Tabs>
+  <Tab label="One"><Text>t</Text></Tab>
+  <Tab label="Two">hi</Tab>
+</Tabs>
+
+<Accordion>
+  <Section title="More"><Text>in</Text></Section>
+  <Item title="Less">x</Item>
+</Accordion>
+```
+
+- `<Tabs><Tab label>…</Tab></Tabs>` → `tabs: [{label, children}]`
+- `<Accordion><Section title>…</Section></Accordion>` (Section or Item) → `items: [{title, children}]`
+- Tab / Section / Item are structural wrappers — their text children become `{type:'Text'}` nodes
+- the `tabs={[...]}` / `items={[...]}` attribute form still works
 
 ### v0.16 — per-Each state identity + format eval
 

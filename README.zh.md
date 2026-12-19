@@ -82,7 +82,7 @@ plugin_manager action: install_bundle target: /absolute/path/to/dsh-plugin-intel
 ## 开发
 
 ```
-npm test       # node --test — 199 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart、inputs-security、perf、compile、design、bridge、expr2、jsx、each-state
+npm test       # node --test — 206 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart、inputs-security、perf、compile、design、bridge、expr2、jsx、each-state、jsx-sugar
 npm run check  # 语法检查 + 测试
 ```
 
@@ -93,6 +93,25 @@ MIT —— 见 [LICENSE](LICENSE)。
 ## 版本历史
 
 版本历史（最新的在前）。每个版本的详细说明见 [CHANGELOG](CHANGELOG.md)。
+
+### v0.17 —— JSX-lite 的 Tabs / Accordion 结构糖
+
+```
+<Tabs>
+  <Tab label="One"><Text>t</Text></Tab>
+  <Tab label="Two">hi</Tab>
+</Tabs>
+
+<Accordion>
+  <Section title="More"><Text>in</Text></Section>
+  <Item title="Less">x</Item>
+</Accordion>
+```
+
+- `<Tabs><Tab label>…</Tab></Tabs>` → `tabs: [{label, children}]`
+- `<Accordion><Section title>…</Section></Accordion>`（Section 或 Item）→ `items: [{title, children}]`
+- Tab / Section / Item 是结构包装 —— 它们的文本子节点变成 `{type:'Text'}` 节点
+- `tabs={[...]}` / `items={[...]}` 属性形式照旧
 
 ### v0.16 —— Each 的状态身份 + 格式 eval
 

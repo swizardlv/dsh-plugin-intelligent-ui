@@ -54,6 +54,8 @@ Rules: \`a="text"\` string attr, a bare \`a\` = true, \`a={...}\` = a literal (n
 bool, [array], {object}) or, when not a literal, an expression (\`when\` and \`of\` take the
 raw expression; other fields become a \`{{ expr }}\` template). Children with elements are
 \`children\`. Unclosed JSX while streaming is closed implicitly (like the article's compiler).
+Tabs / Accordion sugar: <Tabs><Tab label="One">…</Tab></Tabs> and
+<Accordion><Section title="More">…</Section></Accordion> (Section or Item) compile to the tabs/items arrays.
 
 - Stack {children, gap?}: vertical stack
 - Row {children, gap?}: horizontal row
