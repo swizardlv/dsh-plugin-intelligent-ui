@@ -1,12 +1,15 @@
 /**
  * Host half of dsh-plugin-intelligent-ui.
  *
- * Adds one system-prompt section that teaches the model the
- * ```intelligent-ui fenced block: a declarative JSON component tree that the
- * client half (./client.js) renders as an interactive React component inside
- * the answer. The Host side does no rendering.
+ * Two things:
+ *  - a system-prompt section that teaches the ```intelligent-ui fenced block
+ *    (a declarative JSON component tree the client half renders);
+ *  - the `intelligent_ui_check` tool: validate a candidate block's JSON text
+ *    and report the problems, so the model can fix a block before writing it.
  */
-export const inject = ['systemPrompt']
+import { LIMITS, TYPES, validateTree, usedTypes, countTree } from './src/schema.js'
+
+export const inject = ['systemPrompt', 'tools']
 
 /**
  * Update this text when a primitive is added or removed in client.js.
@@ -41,18 +44,111 @@ The root is one node object with a \`type\` field. Layout nodes carry
 - KeyValue {items: [{k, v}]}
 - Table {columns: string[], rows: any[][]}
 - Bar {label?, value, max?}: a proportional bar
-- Slider {label?, value, min?, max?, step?}: interactive, local state
+- Progress {label?, value, max?}: a progress bar
+- List {items: (string | {text, tone?})[], ordered?: boolean}
+- Code {text, lang?}: monospace block
+- Accordion {items: [{title, children}]}: collapsible sections
+- Image {src, alt?, width?}: an http(s):// or data:image/ URL
+- Slider {label?, value, min?, max?, step?}: interactive
 - Toggle {label, value?}: interactive checkbox
 - Tabs {tabs: [{label, children}]}: interactive tab strip
 - Button {label}: demo button with a local counter
 
+Optional: put a title in the fence info string — \`\`\`intelligent-ui title="My chart" —
+to add a small caption above the block.
+
 Rules: the JSON must parse exactly as written (double quotes, no trailing
 commas). Keep the block small — under 300 nodes and 32 KiB. Do not put
 JavaScript in it: a block is data only. An unknown type shows a placeholder;
-a malformed block or an unfinished stream shows the raw code block instead.`
+a malformed block or an unfinished stream shows the raw code block instead.
+Before writing a large or tricky block you can call the intelligent_ui_check
+tool with its JSON text to see the problems it would report.`
+
+/** Tool name: validate one ```intelligent-ui block body. */
+export const CHECK_TOOL = 'intelligent_ui_check'
+
+/** JSON Schema for the tool's parameters: one string field. */
+const CHECK_PARAMETERS = {
+  type: 'object',
+  properties: {
+    block: {
+      type: 'string',
+      description: 'The JSON text of an intelligent-ui block (what goes between the ```intelligent-ui fence lines).',
+    },
+  },
+  required: ['block'],
+  additionalProperties: false,
+}
+
+const CHECK_OUTPUT_SCHEMA = {
+  type: 'object',
+  properties: {
+    ok: { type: 'boolean' },
+    problems: { type: 'array', items: { type: 'string' } },
+    summary: {
+      type: 'object',
+      properties: {
+        nodes: { type: 'integer' },
+        types: { type: 'array', items: { type: 'string' } },
+      },
+      additionalProperties: false,
+    },
+  },
+  required: ['ok', 'problems'],
+  additionalProperties: false,
+}
 
 /**
- * Register the prompt section for the plugin's lifetime.
+ * Pure validation entry used by the tool (and unit tests).
+ * @param {string} block - the JSON text of an intelligent-ui block.
+ * @returns {{ok:boolean, problems:string[], summary?:{nodes:number, types:string[]}}}
+ */
+export function checkBlock(block) {
+  if (typeof block !== 'string' || block.trim() === '') return { ok: false, problems: ['block is empty'] }
+  if (block.length > LIMITS.maxCodeBytes) return { ok: false, problems: ['block is too large (over ' + LIMITS.maxCodeBytes + ' bytes)'] }
+  let value
+  try { value = JSON.parse(block) } catch (e) { return { ok: false, problems: ['not valid JSON: ' + String(e && e.message || e)] } }
+  if (value === null || typeof value !== 'object' || Array.isArray(value) || typeof value.type !== 'string') {
+    return { ok: false, problems: ['missing a root object with a "type" string'] }
+  }
+  const problems = validateTree(value)
+  if (problems.length) return { ok: false, problems }
+  const unknown = usedTypes(value).filter(t => !TYPES.includes(t))
+  if (unknown.length) return { ok: false, problems: unknown.map(t => 'unknown component type: ' + t) }
+  return { ok: true, problems: [], summary: { nodes: countTree(value), types: usedTypes(value) } }
+}
+
+/**
+ * Build the raw ToolDefinition for intelligent_ui_check. Plain object on
+ * purpose: a third-party plugin cannot import `defineTool` from
+ * `@deepseek-ai/dsh-tools`.
+ */
+export function checkToolDefinition() {
+  return {
+    name: CHECK_TOOL,
+    description: 'Validate the JSON text of an intelligent-ui fenced block (a JSON component tree). '
+      + 'Call it with the block body to get {ok, problems}; a valid block also returns a summary of its '
+      + 'node count and component types. It does not modify anything.',
+    parameters: CHECK_PARAMETERS,
+    output: {
+      schema: CHECK_OUTPUT_SCHEMA,
+      render(_args, value) {
+        if (!value || value.ok !== true) {
+          const problems = (value && Array.isArray(value.problems)) ? value.problems : []
+          return [{ type: 'text', text: 'intelligent-ui block INVALID:\n' + problems.map(p => '- ' + p).join('\n') }]
+        }
+        const s = value.summary
+        return [{ type: 'text', text: 'intelligent-ui block valid' + (s ? ' (' + s.nodes + ' nodes; types: ' + s.types.join(', ') + ')' : '') + '.' }]
+      },
+    },
+    execute(args) {
+      return Promise.resolve(checkBlock(args && args.block))
+    },
+  }
+}
+
+/**
+ * Register the prompt section and the validator tool for the plugin's lifetime.
  * @param ctx - Host plugin context.
  */
 export function apply(ctx) {
@@ -61,4 +157,5 @@ export function apply(ctx) {
     order: 4000,
     text: FORMAT_GUIDE,
   }), 'intelligent-ui: prompt section')
+  ctx.effect(() => ctx.tools.register(checkToolDefinition()), 'intelligent-ui: check tool')
 }

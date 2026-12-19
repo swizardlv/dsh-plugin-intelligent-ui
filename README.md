@@ -18,7 +18,9 @@ It is not affiliated with OpenAI.
 
 - **Host half** (`index.js`): registers one system-prompt section
   (`intelligent-ui:format`, order 4000) that teaches the model the block
-  syntax and the available primitives.
+  syntax and the available primitives, plus the **`intelligent_ui_check`**
+  tool: the model passes the JSON text of a candidate block and gets
+  `{ok, problems}` back (and a node/type summary when valid).
 - **Client half** (`client.js`): registers a layer on the
   `conversation.chat.markdown.fence` slot with `key: 'intelligent-ui'`. The
   layer parses the block's JSON and renders the component tree.
@@ -64,6 +66,20 @@ It is not affiliated with OpenAI.
 | `Toggle` | `label`, `value?` — interactive |
 | `Tabs` | `tabs: [{label, children}]` — interactive |
 | `Button` | `label` — demo button with a local counter |
+| `List` | `items: (string \| {text, tone?})[]`, `ordered?` |
+| `Code` | `text`, `lang?` |
+| `Progress` | `label?`, `value`, `max?` |
+| `Accordion` | `items: [{title, children}]` |
+| `Image` | `src` (http(s):// or data:image/ URL), `alt?`, `width?` |
+
+### v0.2 additions
+
+- **Validator tool** `intelligent_ui_check` (see above).
+- **Fence title**: put `title="…"` in the info string —
+  ```` ```intelligent-ui title="My chart" ```` — for a small caption bar.
+- **Interaction state survives a remount**: Slider / Toggle / Tabs remember
+  their value for the same block content in a bounded in-memory cache
+  (200 entries). A page reload clears it.
 
 ## Install
 
@@ -81,7 +97,7 @@ Requires DSH `^0.3.0-rc.3` (`dsh.engines.dsh`).
 ## Development
 
 ```
-npm test     # node --test — parses/validates the tree with a stubbed React
+npm test     # node --test — 50 tests: schema, parity, SSR, host + tool
 npm run check  # syntax check + tests
 ```
 

@@ -23,9 +23,11 @@ function loadClient() {
     createElement: (type, props, ...children) => ({ type, props: props ?? {}, children }),
     Fragment: Symbol('Fragment'),
     Component,
-    useState: (v) => [v, () => {}],
+    useState: (v) => [typeof v === 'function' ? v() : v, () => {}],
     useMemo: (fn) => fn(),
     useId: () => 'test-id',
+    createContext: (value) => ({ _value: value, Provider: Symbol('Provider') }),
+    useContext: () => '',
   }
   return def.factory((id) => {
     if (id === 'react') return react
@@ -104,7 +106,8 @@ test('every primitive the prompt guide lists exists in TYPES', () => {
   // The FORMAT_GUIDE in index.js names types; make sure they are all rendered.
   const guide = readFileSync(join(here, '..', 'index.js'), 'utf8')
   for (const name of ['Stack', 'Row', 'Card', 'Heading', 'Text', 'Callout', 'Badge', 'Stat',
-    'KeyValue', 'Table', 'Bar', 'Slider', 'Toggle', 'Tabs', 'Button']) {
+    'KeyValue', 'Table', 'Bar', 'Slider', 'Toggle', 'Tabs', 'Button',
+    'List', 'Code', 'Progress', 'Accordion', 'Image']) {
     assert.match(guide, new RegExp('\\b' + name + '\\b'), 'guide mentions ' + name)
     assert.ok(mod.__test.TYPES[name], 'TYPES has ' + name)
   }
@@ -166,9 +169,13 @@ test('IntelligentUiFence wraps a valid tree in an error boundary', () => {
   mod.apply(ctx)
   const out = captured({ code: '{"type":"Heading","text":"hi"}', streaming: false, children: 'CHILD' })
   assert.notEqual(out, 'CHILD')
-  // The outer element is the class error boundary; its child is the padded div.
+  // The outer element is the class error boundary; inside it a BlockContext
+  // provider wraps the padded div.
   assert.equal(typeof out.type, 'function')
-  const inner = out.children[0]
+  const provider = out.children[0]
+  assert.equal(provider.type, mod.__test.BlockProvider ?? provider.type)
+  const inner = provider.children[0]
   assert.equal(inner.type, 'div')
-  assert.equal(inner.children[0].type, mod.__test.TYPES.Heading)
+  // children: [titleBar|null, rendered node]
+  assert.equal(inner.children[1].type, mod.__test.TYPES.Heading)
 })

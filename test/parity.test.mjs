@@ -1,0 +1,66 @@
+/**
+ * Parity: the Host copy (src/schema.js) and the Client copy (client.js inline
+ * validateTree) must agree about every sample — otherwise the check tool
+ * would promise something the renderer does not do.
+ */
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { dirname, join } from 'node:path'
+
+import { validateTree as hostValidate, TYPES as HOST_TYPES } from '../src/schema.js'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const clientSource = readFileSync(join(here, '..', 'client.js'), 'utf8')
+let def
+new Function('window', clientSource)({ __ModuleLoader__: { load(d) { def = d } } })
+const mod = def.factory(() => ({
+  createElement: () => ({}), Fragment: 0, Component: class {}, useState: () => [0, () => {}],
+  useMemo: (f) => f(), useId: () => 'id', createContext: () => ({}), useContext: () => '',
+}))
+const clientValidate = mod.__test.validateTree
+
+/** Our fixtures: the same object fed to both validators. */
+const SAMPLES = [
+  { type: 'Heading', text: 'hi' },
+  { type: 'Text', text: { a: 1 } },
+  { type: 'Stack', children: [{ type: 'Heading' }, { text: 'oops' }] },
+  { type: 'Stack', children: 'nope' },
+  { type: 'Callout', text: 'x', tone: 'purple' },
+  { type: 'Tabs', tabs: [{ label: 'a', children: 'x' }] },
+  { type: 'Tabs', tabs: [{ label: 'a', children: [] }] },
+  { type: 'Accordion', items: [{ title: 't', children: 'x' }] },
+  { type: 'Accordion', items: [{ title: 't', children: [] }] },
+  { type: 'List', items: ['a', { text: 'b' }] },
+  { type: 'List', items: [{}] },
+  { type: 'Image', src: 'https://x/y.png' },
+  { type: 'Image', src: 'file:///etc/passwd' },
+  { type: 'Image', src: 'data:image/png;base64,xxx' },
+  { type: 'Unknown', text: 'x' },
+  { type: 'Stack', children: [null] },
+  { type: 'Stack', children: [1] },
+  { type: 'Progress', value: 3 },
+  { type: 'Code', text: 'x' },
+  { type: 'Badge', text: 'b', tone: 'ok' },
+  { type: 'Callout', text: 'x', tone: 'warn' },
+]
+
+test('host and client validators agree on every sample', () => {
+  for (const [i, sample] of SAMPLES.entries()) {
+    const a = hostValidate(sample)
+    const b = clientValidate(sample)
+    assert.deepEqual(a, b, 'sample ' + i + ' ' + JSON.stringify(sample))
+  }
+})
+
+test('host TYPES list equals client TYPES keys', () => {
+  assert.deepEqual([...HOST_TYPES].sort(), Object.keys(mod.__test.TYPES).sort())
+})
+
+test('host and client agree the valid samples are valid', () => {
+  for (const s of SAMPLES) {
+    const ok = hostValidate(s).length === 0
+    if (ok) assert.equal(clientValidate(s).length, 0)
+  }
+})

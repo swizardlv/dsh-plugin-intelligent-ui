@@ -14,7 +14,8 @@ React 组件——堆叠布局、数值、表格、条形、标签页、滑块�
 ## 它做什么
 
 - **Host 半**（`index.js`）：注册一段 system prompt section（`intelligent-ui:format`，order 4000），
-  教模型这个块的语法和可用的原语。
+  教模型这个块的语法和可用的原语；外加 **`intelligent_ui_check`** 工具：模型把候选块的 JSON 文本交给它，
+  得到 `{ok, problems}`（合法时还附节点数/类型摘要）。
 - **Client 半**（`client.js`）：在 `conversation.chat.markdown.fence` 插槽上注册一个 `key: 'intelligent-ui'`
   的层，解析块的 JSON 并渲染组件树。
 - **安全**：块**只是数据**——没有 `eval`、没有 `new Function`、没有脚本。未知 type 渲染占位符。
@@ -54,6 +55,19 @@ React 组件——堆叠布局、数值、表格、条形、标签页、滑块�
 | `Toggle` | `label`, `value?` — 可交互 |
 | `Tabs` | `tabs: [{label, children}]` — 可交互 |
 | `Button` | `label` — 带本地计数的演示按钮 |
+| `List` | `items: (string \| {text, tone?})[]`, `ordered?` |
+| `Code` | `text`, `lang?` |
+| `Progress` | `label?`, `value`, `max?` |
+| `Accordion` | `items: [{title, children}]` |
+| `Image` | `src`（http(s):// 或 data:image/ URL）, `alt?`, `width?` |
+
+### v0.2 新增
+
+- **校验工具** `intelligent_ui_check`（见上）。
+- **块标题**：在 info string 里写 `title="…"` ——
+  ```` ```intelligent-ui title="我的图表" ```` —— 会在块上方显示一行小标题。
+- **交互状态跨重挂保持**：Slider / Toggle / Tabs 对同一块内容记住用户拖过的值（内存缓存，上限 200 条）。
+  刷新页面会清空。
 
 ## 安装
 
@@ -70,7 +84,7 @@ plugin_manager action: install_bundle target: /absolute/path/to/dsh-plugin-intel
 ## 开发
 
 ```
-npm test       # node --test — 用桩 React 验证树的解析/校验
+npm test       # node --test — 50 个测试：schema、parity、SSR、host + 工具
 npm run check  # 语法检查 + 测试
 ```
 

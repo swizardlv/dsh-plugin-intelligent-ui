@@ -126,3 +126,65 @@ test('style values mention only --dsw-* tokens', () => {
   assert.doesNotMatch(out, /rgb\(/)
   assert.match(out, /--dsw-alias-/)
 })
+
+/* ---------------------------- v0.2 ---------------------------- */
+
+test('v0.2 primitives: List, Code, Progress, Accordion, Image render', () => {
+  const out = html({ type: 'Stack', children: [
+    { type: 'List', items: ['a', { text: 'b', tone: 'ok' }] },
+    { type: 'Code', text: 'x = 1' },
+    { type: 'Progress', label: 'done', value: 3, max: 10 },
+    { type: 'Accordion', items: [{ title: 'More', children: [{ type: 'Text', text: 'inner' }] }] },
+    { type: 'Image', src: 'https://example.com/a.png', alt: 'pic' },
+  ] })
+  assert.match(out, /<li[^>]*>a<\/li>/)
+  assert.match(out, /<pre[^>]*>x = 1<\/pre>/)
+  assert.match(out, /role="progressbar"/)
+  assert.match(out, /<details/)
+  assert.match(out, /<img[^>]*src="https:\/\/example.com\/a.png"/)
+  assert.match(out, /alt="pic"/)
+})
+
+test('meta title renders a caption bar; absent meta renders none', () => {
+  const withMeta = renderToStaticMarkup(React.createElement(Fence, {
+    code: JSON.stringify({ type: 'Heading', text: 'T' }), streaming: false,
+    meta: 'title="My chart"', children: 'FALLBACK',
+  }))
+  assert.match(withMeta, /My chart/)
+  const noMeta = html({ type: 'Heading', text: 'T' })
+  assert.doesNotMatch(noMeta, /My chart/)
+  assert.match(noMeta, /T/)
+})
+
+test('metaTitle parses double-quoted, single-quoted and bare values', () => {
+  const { metaTitle } = mod.__test
+  assert.equal(metaTitle('title="My chart"'), 'My chart')
+  assert.equal(metaTitle("title='abc'"), 'abc')
+  assert.equal(metaTitle('title=abc'), 'abc')
+  assert.equal(metaTitle('other=1'), '')
+  assert.equal(metaTitle(''), '')
+})
+
+test('stateCache: a primitive reads back a cached value after remount (SSR smoke)', () => {
+  const cache = mod.__test.stateCache
+  cache.clear()
+  const node = { type: 'Slider', label: 'x', min: 0, max: 10, value: 3 }
+  const code = JSON.stringify({ type: 'Stack', children: [node] })
+  // simulate an interaction: cache the value for this node in this block
+  const key = mod.__test.blockHash(code) + '|' + mod.__test.hashText(JSON.stringify(node))
+  mod.__test.cacheSet(key, 8)
+  const out = renderToStaticMarkup(React.createElement(Fence, {
+    code, streaming: false, meta: '', children: 'F',
+  }))
+  // SSR uses useState initializer from the cache → value 8 shows in the aria-valuetext
+  assert.match(out, /aria-valuetext="8"/)
+  cache.clear()
+})
+
+test('stateCache is bounded to 200 entries', () => {
+  const cache = mod.__test.stateCache
+  cache.clear()
+  for (let i = 0; i < 300; i++) mod.__test.cacheSet('k' + i, i)
+  assert.equal(cache.size, 200)
+  cache.clear()
+})

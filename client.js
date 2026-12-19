@@ -18,7 +18,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
-    const { useState, useMemo, useId } = React
+    const { useState, useMemo, useId, useContext } = React
 
     /* ------------------------------------------------------------------ *
      *  Schema: validate a JSON component tree and collect problems.       *
@@ -77,6 +77,28 @@ window.__ModuleLoader__.load({
             if (!Array.isArray(t.children)) bad(tp + '.children', 'must be an array')
             else t.children.forEach((c, j) => visit(c, tp + '.children[' + j + ']', depth + 1))
           })
+        }
+        if (node.type === 'Accordion') {
+          if (!Array.isArray(node.items)) { bad(path + '.items', 'must be an array'); return }
+          node.items.forEach((it, i) => {
+            const ip = path + '.items[' + i + ']'
+            if (!isObject(it)) { bad(ip, 'item must be an object'); return }
+            if (!isText(it.title)) bad(ip + '.title', 'must be a string or number')
+            if (!Array.isArray(it.children)) bad(ip + '.children', 'must be an array')
+            else it.children.forEach((c, j) => visit(c, ip + '.children[' + j + ']', depth + 1))
+          })
+        }
+        if (node.type === 'List') {
+          if (!Array.isArray(node.items)) { bad(path + '.items', 'must be an array'); return }
+          node.items.forEach((it, i) => {
+            if (isObject(it)) { if (!isText(it.text)) bad(path + '.items[' + i + '].text', 'must be a string or number') }
+            else if (!isText(it)) bad(path + '.items[' + i + ']', 'must be a string or an object')
+          })
+        }
+        if (node.type === 'Image') {
+          if (typeof node.src !== 'string' || !/^(https?:\/\/|data:image\/)/i.test(node.src)) {
+            bad(path + '.src', 'must be an http(s):// or data:image/ URL')
+          }
         }
       }
       visit(root, '$', 0)
@@ -201,7 +223,8 @@ window.__ModuleLoader__.load({
         h('span', { style: { fontVariantNumeric: 'tabular-nums' } }, toText(node.value)))
     }
     function Slider({ node }) {
-      const [value, setValue] = useState(num(node.value, 0))
+      const block = useContext(BlockContext)
+      const [value, setValue] = useCachedState(block, node, num(node.value, 0))
       const label = toText(node.label)
       const step = num(node.step, 1) > 0 ? num(node.step, 1) : 1
       return h('label', { style: { ...box, display: 'flex', gap: '10px', alignItems: 'center', fontSize: '13px', cursor: 'pointer' } },
@@ -212,14 +235,16 @@ window.__ModuleLoader__.load({
         h('span', { style: { minWidth: '3em', fontVariantNumeric: 'tabular-nums' }, 'aria-hidden': true }, String(value)))
     }
     function Toggle({ node }) {
-      const [on, setOn] = useState(Boolean(node.value))
+      const block = useContext(BlockContext)
+      const [on, setOn] = useCachedState(block, node, Boolean(node.value))
       return h('label', { style: { ...box, display: 'flex', gap: '8px', alignItems: 'center', fontSize: '13px', cursor: 'pointer' } },
         h('input', { type: 'checkbox', checked: on, onChange: (e) => setOn(e.target.checked) }),
         toText(node.label))
     }
     function Tabs({ node, render }) {
+      const block = useContext(BlockContext)
       const tabs = (Array.isArray(node.tabs) ? node.tabs : []).filter(isObject)
-      const [i, setI] = useState(0)
+      const [i, setI] = useCachedState(block, node, 0)
       const selected = Math.min(i, Math.max(0, tabs.length - 1))
       const cur = tabs[selected]
       const baseId = useId()
@@ -253,7 +278,92 @@ window.__ModuleLoader__.load({
       toText(node.label) || 'Button', n > 0 ? ' ×' + n : '')
     }
 
-    const TYPES = { Stack, Row, Card, Heading, Text, Callout, Badge, Stat, KeyValue, Table, Bar, Slider, Toggle, Tabs, Button }
+    /* ------------------------------------------------------------------ *
+     *  Interaction state that survives a remount (v0.2).                   *
+     * ------------------------------------------------------------------ */
+
+    /**
+     * Module-level cache of primitive interaction state, keyed by
+     * `blockHash + '|' + nodeHash`. A React state initializer reads it; an
+     * onChange writes it back. LIMIT keeps the cache from growing forever.
+     */
+    const STATE_CACHE_LIMIT = 200
+    const stateCache = new Map()
+    function cacheGet(key) { return stateCache.has(key) ? stateCache.get(key) : undefined }
+    function cacheSet(key, value) {
+      if (stateCache.has(key)) stateCache.delete(key)
+      stateCache.set(key, value)
+      while (stateCache.size > STATE_CACHE_LIMIT) stateCache.delete(stateCache.keys().next().value)
+      return value
+    }
+
+    /** FNV-1a 32-bit string hash → base36. */
+    function hashText(s) {
+      let h = 0x811c9dc5
+      for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0 }
+      return h.toString(36)
+    }
+
+    /** A stable per-fence prefix for the state cache (same block → same prefix). */
+    function blockHash(code) { return hashText(String(code)) }
+
+    /** Read/write one primitive's state in the cache by a stable node hash. */
+    function useCachedState(block, node, initial) {
+      const key = block + '|' + hashText(JSON.stringify(node))
+      const [value, setValue] = useState(() => (cacheGet(key) === undefined ? initial : cacheGet(key)))
+      return [value, (v) => { cacheSet(key, v); setValue(v) }]
+    }
+
+    /* ------------------------------------------------------------------ *
+     *  A tiny "block" context so components know their state-cache root.  *
+     * ------------------------------------------------------------------ */
+
+    const BlockContext = React.createContext('')
+
+    /* ------------------------------------------------------------------ *
+     *  v0.2 primitives                                                    *
+     * ------------------------------------------------------------------ */
+
+    function List({ node }) {
+      const items = Array.isArray(node.items) ? node.items : []
+      const Tag = node.ordered ? 'ol' : 'ul'
+      return h(Tag, { style: { ...box, margin: 0, paddingLeft: '20px', fontSize: '13px', lineHeight: 1.7 } },
+        items.map((it, i) => {
+          const text = isObject(it) ? toText(it.text) : toText(it)
+          const tone = isObject(it) && it.tone ? toneColor(it.tone) : undefined
+          return h('li', { key: i, style: tone ? { color: tone } : undefined }, text)
+        }))
+    }
+    function Code({ node }) {
+      return h('pre', { style: { ...box, margin: 0, padding: '8px 10px', borderRadius: 'var(--dsw-radius-sm)', background: C.bg2, fontSize: '12px', lineHeight: 1.5, overflowX: 'auto', fontFamily: 'var(--ds-font-family-code)', whiteSpace: 'pre' } }, toText(node.text))
+    }
+    function Progress({ node }) {
+      const value = num(node.value, 0)
+      const max = num(node.max, 100) > 0 ? num(node.max, 100) : 100
+      const pct = Math.max(0, Math.min(1, value / max)) * 100
+      const label = toText(node.label)
+      return h('div', { style: { ...box, display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px' } },
+        label ? h('span', { style: { color: C.sub, minWidth: '5em' } }, label) : null,
+        h('div', { role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': max, 'aria-valuenow': value,
+          style: { flex: 1, height: '8px', borderRadius: '4px', background: C.bg2, overflow: 'hidden' } },
+          h('div', { style: { width: pct + '%', height: '100%', borderRadius: '4px', background: C.accent } })),
+        h('span', { style: { fontVariantNumeric: 'tabular-nums' } }, String(value) + '/' + String(max)))
+    }
+    function Accordion({ node, render }) {
+      const items = (Array.isArray(node.items) ? node.items : []).filter(isObject)
+      return h('div', { style: { ...box, display: 'flex', flexDirection: 'column', gap: '4px' } },
+        items.map((it, i) => h('details', { key: i, style: { border: '0.5px solid ' + C.line2, borderRadius: 'var(--dsw-radius-sm)', padding: '6px 10px' } },
+          h('summary', { style: { fontSize: '13px', cursor: 'pointer' } }, toText(it.title)),
+          (Array.isArray(it.children) ? it.children : []).map((c, k) => h(React.Fragment, { key: k }, render(c))))))
+    }
+    function Image({ node }) {
+      return h('img', { src: node.src, alt: toText(node.alt), loading: 'lazy',
+        style: { maxWidth: '100%', height: 'auto', borderRadius: 'var(--dsw-radius-sm)', display: 'block' },
+        width: num(node.width, undefined) })
+    }
+
+    const TYPES = { Stack, Row, Card, Heading, Text, Callout, Badge, Stat, KeyValue, Table, Bar, Slider, Toggle, Tabs, Button,
+      List, Code, Progress, Accordion, Image }
 
     /** Render one node (an unknown type shows a small muted placeholder, never a crash). */
     function renderNode(node) {
@@ -272,18 +382,33 @@ window.__ModuleLoader__.load({
       render() { return this.state.failed ? this.props.fallback : this.props.children }
     }
 
+    /** Read a `title="…"` (or bare `title=…`) attribute from the fence info string. */
+    function metaTitle(meta) {
+      if (typeof meta !== 'string' || meta.trim() === '') return ''
+      const m = meta.match(/(?:^|\s)title\s*=\s*(?:"([^"]*)"|'([^']*)'|(\S+))/)
+      if (!m) return ''
+      return (m[1] ?? m[2] ?? m[3] ?? '').trim().slice(0, 120)
+    }
+
     /** The fence layer component: parse, then render; fall back to the plain code block. */
     function IntelligentUiFence(props) {
-      const { code, streaming, children } = props
+      const { code, streaming, meta, children } = props
       const parsed = useMemo(() => (streaming ? null : parseTree(code)), [code, streaming])
+      const block = useMemo(() => blockHash(code), [code])
       if (streaming || parsed === null) return children
       if (!parsed.ok) {
         return h(React.Fragment, null, children,
           h('div', { role: 'status', style: { fontSize: '12px', color: C.dim, marginTop: '4px' } },
             'intelligent-ui: could not render this block — ' + parsed.reason))
       }
+      const title = metaTitle(meta)
       return h(FenceErrorBoundary, { fallback: children },
-        h('div', { style: { padding: '8px 0' } }, renderNode(parsed.tree)))
+        h(BlockContext.Provider, { value: block },
+          h('div', { style: { padding: '8px 0' } },
+            title ? h('div', { style: { fontSize: '12px', color: C.dim, marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' } },
+              h('span', { style: { fontSize: '10px', letterSpacing: '.04em', textTransform: 'uppercase', border: '0.5px solid ' + C.line2, borderRadius: '4px', padding: '0 4px', color: C.dim } }, 'intelligent-ui'),
+              h('span', null, title)) : null,
+            renderNode(parsed.tree))))
     }
 
     return {
@@ -296,7 +421,7 @@ window.__ModuleLoader__.load({
         }, IntelligentUiFence))
       },
       // Exposed for unit tests only; not part of the plugin contract.
-      __test: { parseTree, validateTree, LIMITS, TYPES },
+      __test: { parseTree, validateTree, LIMITS, TYPES, metaTitle, stateCache, blockHash, hashText, cacheGet, cacheSet },
     }
   },
 })
