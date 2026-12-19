@@ -94,7 +94,7 @@ Requires DSH `^0.3.0-rc.3` (`dsh.engines.dsh`).
 ## Development
 
 ```
-npm test     # node --test — 183 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart, inputs-security, perf, compile, design, bridge, expr2
+npm test     # node --test — 193 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart, inputs-security, perf, compile, design, bridge, expr2, jsx
 npm run check  # syntax check + tests
 ```
 
@@ -105,6 +105,29 @@ MIT — see [LICENSE](LICENSE).
 ## Release notes
 
 Version history, newest first. Each version has a detail section in the [CHANGELOG](CHANGELOG.md).
+
+### v0.15 — JSX-lite syntax
+
+A block body may now be JSX-like instead of JSON — same fence, starts with `<`:
+
+```
+<Stack gap={10}>
+  <Heading>Recipe for 7 bagels</Heading>
+  <Slider name="n" label="Servings" min={1} max={12} value={3} />
+  <Text>Flour: {n * 75} g</Text>
+  <Callout tone="warn" when={n > 8}>A big batch.</Callout>
+  <Each of={items} as="it"><Text>{it.name}</Text></Each>
+</Stack>
+```
+
+- component name = type; attributes = fields: `a="s"` string, bare `a` = true,
+  `a={...}` literal (number / string / bool / null / `[...]` / `{...}`) or, when not a
+  literal, an expression (`when` / `of` take the raw expression; other fields become a
+  `{{ expr }}` template).
+- text child → `text` (Button → `label`); mixed content → `{type:'Text'}` nodes.
+- **implicit closing** while streaming: `closeJsx` drops a cut tag/expression and
+  appends the missing `</Tag>`s.
+- host `checkBlock` / `compileBlock` accept JSX too.
 
 ### v0.14 — bigger expression helper set
 

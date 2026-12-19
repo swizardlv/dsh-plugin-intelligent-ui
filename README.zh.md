@@ -82,7 +82,7 @@ plugin_manager action: install_bundle target: /absolute/path/to/dsh-plugin-intel
 ## 开发
 
 ```
-npm test       # node --test — 183 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart、inputs-security、perf、compile、design、bridge、expr2
+npm test       # node --test — 193 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart、inputs-security、perf、compile、design、bridge、expr2、jsx
 npm run check  # 语法检查 + 测试
 ```
 
@@ -93,6 +93,27 @@ MIT —— 见 [LICENSE](LICENSE)。
 ## 版本历史
 
 版本历史（最新的在前）。每个版本的详细说明见 [CHANGELOG](CHANGELOG.md)。
+
+### v0.15 —— JSX-lite 语法
+
+块体可以写 JSX 风格，不再非得是 JSON —— 同一个 fence，以 `<` 开头：
+
+```
+<Stack gap={10}>
+  <Heading>Recipe for 7 bagels</Heading>
+  <Slider name="n" label="Servings" min={1} max={12} value={3} />
+  <Text>Flour: {n * 75} g</Text>
+  <Callout tone="warn" when={n > 8}>A big batch.</Callout>
+  <Each of={items} as="it"><Text>{it.name}</Text></Each>
+</Stack>
+```
+
+- 组件名 = type；属性 = 字段：`a="s"` 字符串、裸属性 `a` = true、`a={...}` 是字面量
+  （number / string / bool / null / `[...]` / `{...}`）否则当表达式（`when` / `of` 原样；
+  其它字段变 `{{ expr }}` 模板）
+- 文本子节点 → `text`（Button → `label`）；混排 → `{type:'Text'}` 节点
+- **流式隐式闭合**：`closeJsx` 丢掉切断的 tag/表达式，按栈补上缺的 `</Tag>`
+- host 的 `checkBlock` / `compileBlock` 也接受 JSX
 
 ### v0.14 —— 更全的表达式 helper
 

@@ -9,6 +9,7 @@
  */
 import { LIMITS, TYPES, validateTree, usedTypes, countTree } from './src/schema.js'
 import { intelligentUiProjection, PROJECTION_KEY } from './src/compile.js'
+import { looksLikeJsx, compileJsx } from './src/jsx.js'
 
 export const inject = ['systemPrompt', 'tools', 'sessionProjections']
 
@@ -33,6 +34,26 @@ clearer than plain Markdown; otherwise answer normally.
 
 The root is one node object with a \`type\` field. Layout nodes carry
 \`children\` (an array of nodes). Numbers may be strings too.
+
+JSX-lite (v0.15): the body may instead be JSX-like. Same components/fields; the
+component name is the type, attributes are fields, and a text child goes to the node's
+\`text\` field (Button: \`label\`). Use \`{expr}\` for an expression attribute or inside
+text (becomes \`{{ expr }}\`), and literal values for arrays/objects/numbers:
+
+\`\`\`intelligent-ui
+<Stack gap={10}>
+  <Heading>Recipe for 7 bagels</Heading>
+  <Slider name="n" label="Servings" min={1} max={12} value={3} />
+  <Text>Flour: {n * 75} g</Text>
+  <Callout tone="warn" when={n > 8}>A big batch.</Callout>
+  <Each of={items} as="it"><Text>{it.name}</Text></Each>
+</Stack>
+\`\`\`
+
+Rules: \`a="text"\` string attr, a bare \`a\` = true, \`a={...}\` = a literal (number, string,
+bool, [array], {object}) or, when not a literal, an expression (\`when\` and \`of\` take the
+raw expression; other fields become a \`{{ expr }}\` template). Children with elements are
+\`children\`. Unclosed JSX while streaming is closed implicitly (like the article's compiler).
 
 - Stack {children, gap?}: vertical stack
 - Row {children, gap?}: horizontal row
@@ -151,6 +172,12 @@ const CHECK_OUTPUT_SCHEMA = {
 export function checkBlock(block) {
   if (typeof block !== 'string' || block.trim() === '') return { ok: false, problems: ['block is empty'] }
   if (block.length > LIMITS.maxCodeBytes) return { ok: false, problems: ['block is too large (over ' + LIMITS.maxCodeBytes + ' bytes)'] }
+  /* v0.15 — JSX-lite bodies are validated by compiling them first. */
+  if (looksLikeJsx(block)) {
+    const j = compileJsx(block)
+    if (!j.ok) return { ok: false, problems: [j.reason] }
+    return { ok: true, problems: [], summary: { nodes: countTree(j.tree), types: usedTypes(j.tree) } }
+  }
   let value
   try { value = JSON.parse(block) } catch (e) { return { ok: false, problems: ['not valid JSON: ' + String(e && e.message || e)] } }
   if (value === null || typeof value !== 'object' || Array.isArray(value) || typeof value.type !== 'string') {

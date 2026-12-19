@@ -3,6 +3,24 @@
 All notable changes to `@swizardlv/dsh-plugin-intelligent-ui`.
 Release notes for each tag are also on GitHub Releases.
 
+## v0.15.0 — 2026-12-19
+
+**JSX-lite — the JSX-ish syntax for intelligent-ui blocks (and implicit closing).**
+
+- A fence body may now be JSX-like instead of JSON (same fence, starts with `<`):
+  `<Stack gap={10}><Heading>Recipe</Heading><Text>Flour: {n * 75} g</Text></Stack>`.
+  Component name = type; attributes = fields (`a="s"`, bare `a` = true, `a={...}` =
+  literal number/string/bool/null/array/object, otherwise an expression: `when`/`of`
+  take the raw expression, other fields become a `{{ expr }}` template); a text child
+  goes to `text` (Button → `label`); mixed content → `{type:'Text'}` nodes.
+- `closeJsx(text)` — implicit closing for streaming: drops a cut tag/expression and
+  appends the missing `</Tag>`s; `parsePartialJsx` = closeJsx + compileJsx.
+- `src/jsx.js` + client inline copy; `parseTree` / `parsePartialTree` route JSX bodies
+  to the compiler; host `checkBlock` / `compileBlock` accept JSX too; FORMAT_GUIDE
+  has a JSX-lite section.
+- Tests: 193 total (adds `test/jsx.test.mjs`).
+- Design: `docs/superpowers/specs/2026-12-19-intelligent-ui-v0.15-design.md`.
+
 ## v0.14.0 — 2026-12-19
 
 **A bigger expression helper set — arrays, strings, and string lambdas.**

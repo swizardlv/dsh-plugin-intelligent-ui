@@ -9,6 +9,7 @@
  * Everything here is pure and synchronous — a projection's fold must be.
  */
 import { LIMITS, TYPES, validateTree, usedTypes, countTree } from './schema.js'
+import { looksLikeJsx, compileJsx } from './jsx.js'
 
 /** Session projection key holding the compiled records. */
 export const PROJECTION_KEY = 'intelligentUi'
@@ -36,6 +37,12 @@ export function blockIdOf(code) { return hashText(String(code).slice(0, 120)) }
 export function compileBlock(code) {
   if (typeof code !== 'string' || code.trim() === '') return { ok: false, problems: ['block is empty'] }
   if (code.length > LIMITS.maxCodeBytes) return { ok: false, problems: ['block is too large (over ' + LIMITS.maxCodeBytes + ' bytes)'] }
+  /* v0.15 — a JSX-lite body compiles to the same tree as JSON. */
+  if (looksLikeJsx(code)) {
+    const j = compileJsx(code)
+    if (!j.ok) return { ok: false, problems: [j.reason] }
+    return { ok: true, nodes: countTree(j.tree), types: usedTypes(j.tree), problems: [] }
+  }
   let value
   try { value = JSON.parse(code) } catch (e) { return { ok: false, problems: ['not valid JSON'] } }
   if (value === null || typeof value !== 'object' || Array.isArray(value) || typeof value.type !== 'string') {
