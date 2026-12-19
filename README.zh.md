@@ -65,6 +65,7 @@ React 组件——堆叠布局、数值、表格、条形、标签页、滑块�
 | `Accordion` | `items: [{title, children}]` |
 | `Image` | `src`（http(s):// 或 data:image/ URL）, `alt?`, `width?` |
 | `Js` | `code`（原生 JS，≤ 64 KiB）, `height?` — 在 sandbox iframe 里运行 |
+| `Html` | `html`, `height?`（60–600）— sandbox iframe 里的原始 HTML（逃生舱） |
 
 ## 安装
 
@@ -81,7 +82,7 @@ plugin_manager action: install_bundle target: /absolute/path/to/dsh-plugin-intel
 ## 开发
 
 ```
-npm test       # node --test — 157 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart、inputs-security、perf、compile
+npm test       # node --test — 165 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart、inputs-security、perf、compile、design
 npm run check  # 语法检查 + 测试
 ```
 
@@ -92,6 +93,17 @@ MIT —— 见 [LICENSE](LICENSE)。
 ## 版本历史
 
 版本历史（最新的在前）。每个版本的详细说明见 [CHANGELOG](CHANGELOG.md)。
+
+### v0.12 —— 视觉重做 + `Html` 逃生舱
+
+class 样式表 `IUI_CSS`（每块一个 `<style data-intelligent-ui="style">`）取代零散的内联 style：
+每个控件都有 hover / focus，字号跟 DSH 正文（`var(--dsh-content-font-size, 14px)`），
+tone 色 Callout / Badge，圆角 Table + 表头 + 行 hover，switch 样式的 Toggle，主题色 Slider，
+Chart 网格线 + area 填充。
+
+新 `Html` 节点 —— 内联 HTML 逃生舱：`{"type":"Html","html":"<p>hi</p>","height":180}`
+在 sandbox iframe（`allow-scripts`，CSP `default-src 'none'`）里渲染模型写的 HTML，
+注入 DSH 主题 token 和一份小小的共享基础样式。
 
 ### v0.11 —— Host 编译投影（`sessionProjections`）
 

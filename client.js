@@ -415,6 +415,12 @@ window.__ModuleLoader__.load({
           if (typeof v !== 'string' || v.trim() === '') bad(path + '.action.' + known[0], 'must be a non-empty string')
           else if (v.length > 2000) bad(path + '.action.' + known[0], 'must be under 2000 characters')
         }
+        /* -------------------------- v0.12 Html -------------------------- */
+        if (node.type === 'Html') {
+          if (typeof node.html !== 'string' || node.html.trim() === '') bad(path + '.html', 'must be a non-empty HTML string')
+          else if (node.html.length > 32 * 1024) bad(path + '.html', 'must be under 32 KiB')
+          if (node.height !== undefined && (typeof node.height !== 'number' || !Number.isFinite(node.height))) bad(path + '.height', 'must be a finite number')
+        }
         /* -------------------------- v0.9 inputs -------------------------- */
         if (node.type === 'TextInput') {
           if (node.placeholder !== undefined && !isText(node.placeholder)) bad(path + '.placeholder', 'must be a string or number')
@@ -597,6 +603,76 @@ window.__ModuleLoader__.load({
     }
 
     /* ------------------------------------------------------------------ *
+     *  v0.12 — the design layer: one class-based stylesheet (hover / focus   *
+     *  states need real CSS; inline style objects cannot express them).     *
+     * ------------------------------------------------------------------ */
+
+    const IUI_CSS = `
+.iui-root { font-family: var(--dsw-font-family); color: var(--dsw-alias-label-primary); font-size: var(--dsh-content-font-size, 14px); line-height: 1.6; box-sizing: border-box; }
+.iui-root *, .iui-root *::before, .iui-root *::after { box-sizing: border-box; }
+.iui-stack { display: flex; flex-direction: column; }
+.iui-row { display: flex; flex-direction: row; align-items: center; flex-wrap: wrap; }
+.iui-card { border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-lg); background: var(--dsw-alias-bg-layer-1); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; box-shadow: var(--dsw-elevation-panel); }
+.iui-card-title { font-size: 15px; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; }
+.iui-h1 { font-size: 20px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; }
+.iui-h2 { font-size: 17px; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; }
+.iui-h3 { font-size: 15px; font-weight: 600; line-height: 1.4; }
+.iui-text { color: var(--dsw-alias-label-primary); line-height: 1.6; }
+.iui-callout { border-left: 3px solid var(--iui-tone, var(--dsw-alias-link)); background: color-mix(in srgb, var(--iui-tone, var(--dsw-alias-link)) 8%, var(--dsw-alias-bg-layer-1)); border-radius: 0 var(--dsw-radius-md) var(--dsw-radius-md) 0; padding: 8px 12px; font-size: var(--dsh-content-font-size, 14px); line-height: 1.55; color: var(--dsw-alias-label-primary); }
+.iui-badge { display: inline-flex; align-items: center; font-size: 12px; font-weight: 500; line-height: 1.5; padding: 1px 8px; border-radius: 999px; color: var(--iui-tone, var(--dsw-alias-link)); background: color-mix(in srgb, var(--iui-tone, var(--dsw-alias-link)) 12%, transparent); }
+.iui-stat-value { font-size: 24px; font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.iui-stat-label { font-size: 12px; color: var(--dsw-alias-label-secondary); line-height: 1.4; }
+.iui-kv { margin: 0; display: grid; grid-template-columns: auto 1fr; column-gap: 16px; row-gap: 4px; }
+.iui-kv dt { color: var(--dsw-alias-label-secondary); }
+.iui-kv dd { margin: 0; }
+.iui-table-wrap { overflow-x: auto; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-lg); }
+.iui-table { border-collapse: collapse; font-size: 13px; width: 100%; min-width: 100%; }
+.iui-table th { text-align: left; padding: 8px 12px; color: var(--dsw-alias-label-secondary); font-weight: 500; font-size: 12px; border-bottom: 1px solid var(--dsw-alias-border-l2); white-space: nowrap; }
+.iui-table td { padding: 8px 12px; border-bottom: 1px solid var(--dsw-alias-border-l1); vertical-align: top; }
+.iui-table tbody tr:last-child td { border-bottom: none; }
+.iui-table tbody tr:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.iui-bar { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.iui-bar-label { min-width: 5em; color: var(--dsw-alias-label-secondary); }
+.iui-bar-track { flex: 1; height: 8px; border-radius: 999px; background: var(--dsw-alias-bg-layer-2); overflow: hidden; }
+.iui-bar-fill { height: 100%; border-radius: 999px; background: var(--dsw-alias-link); }
+.iui-num { font-variant-numeric: tabular-nums; }
+.iui-label { color: var(--dsw-alias-label-secondary); }
+.iui-field { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.iui-input { font-family: var(--dsw-font-family); font-size: 13px; padding: 5px 9px; border-radius: var(--dsw-radius-md); border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); min-width: 8em; }
+.iui-input:focus-visible, .iui-select:focus-visible, .iui-btn:focus-visible, .iui-tab:focus-visible { outline: 2px solid var(--dsw-focus-ring-color); outline-offset: 1px; }
+.iui-select { font-family: var(--dsw-font-family); font-size: 13px; padding: 5px 9px; border-radius: var(--dsw-radius-md); border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); }
+.iui-slider { display: flex; gap: 10px; align-items: center; font-size: 13px; cursor: pointer; }
+.iui-slider input[type=range] { accent-color: var(--dsw-alias-link); flex: 1; min-width: 80px; }
+.iui-switch { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; cursor: pointer; }
+.iui-switch input { appearance: none; -webkit-appearance: none; margin: 0; width: 30px; height: 18px; border-radius: 999px; background: var(--dsw-alias-border-l2); position: relative; cursor: pointer; transition: background 120ms ease; flex: none; }
+.iui-switch input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--dsw-alias-bg-layer-1); box-shadow: 0 1px 2px color-mix(in srgb, var(--dsw-alias-label-primary) 25%, transparent); transition: transform 120ms ease; }
+.iui-switch input:checked { background: var(--dsw-alias-link); }
+.iui-switch input:checked::after { transform: translateX(12px); }
+.iui-tabs-list { display: flex; gap: 2px; border-bottom: 1px solid var(--dsw-alias-border-l1); margin-bottom: 8px; }
+.iui-tab { padding: 5px 10px; font-size: 13px; border: none; background: transparent; cursor: pointer; color: var(--dsw-alias-label-secondary); font-weight: 400; border-bottom: 2px solid transparent; }
+.iui-tab[aria-selected=true] { color: var(--dsw-alias-label-primary); font-weight: 600; border-bottom-color: var(--dsw-alias-link); }
+.iui-tab:hover { color: var(--dsw-alias-label-primary); }
+.iui-btn { font-family: var(--dsw-font-family); font-size: 13px; font-weight: 500; padding: 5px 12px; border-radius: var(--dsw-radius-md); cursor: pointer; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); transition: background 120ms ease; }
+.iui-btn:hover { background: var(--dsw-alias-interactive-bg-hover); }
+.iui-btn:active { background: var(--dsw-alias-interactive-bg-hover-solid); }
+.iui-btn-status { margin-left: 6px; font-size: 12px; color: var(--dsw-alias-label-tertiary); }
+.iui-code { margin: 0; padding: 10px 12px; border-radius: var(--dsw-radius-md); background: var(--dsw-alias-markdown-code-block); color: var(--dsw-alias-label-primary); font-size: 12px; line-height: 1.6; overflow-x: auto; font-family: var(--ds-font-family-code); white-space: pre; }
+.iui-list { margin: 0; padding-left: 20px; line-height: 1.7; }
+.iui-progress { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.iui-progress-track { flex: 1; height: 8px; border-radius: 999px; background: var(--dsw-alias-bg-layer-2); overflow: hidden; }
+.iui-progress-fill { height: 100%; border-radius: 999px; background: var(--dsw-alias-link); }
+.iui-details { border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-md); padding: 6px 10px; }
+.iui-details summary { font-size: 13px; cursor: pointer; font-weight: 500; }
+.iui-img { max-width: 100%; height: auto; border-radius: var(--dsw-radius-md); display: block; }
+.iui-iframe { width: 100%; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-md); background: transparent; display: block; }
+.iui-chart text { font-family: var(--dsw-font-family); }
+.iui-unknown { display: inline-block; font-size: 12px; color: var(--dsw-alias-label-tertiary); }
+`
+
+    /** One `<style>` element per block (cheap, idempotent, works in SSR too). */
+    function StyleLayer() { return h('style', { 'data-intelligent-ui': 'style' }, IUI_CSS) }
+
+    /* ------------------------------------------------------------------ *
      *  Primitives                                                          *
      * ------------------------------------------------------------------ */
 
@@ -609,64 +685,61 @@ window.__ModuleLoader__.load({
     }
 
     function Stack({ node, render }) {
-      return h('div', { style: { ...box, display: 'flex', flexDirection: 'column', gap: num(node.gap, 8) + 'px' } }, kids(node, render))
+      return h('div', { className: 'iui-stack', style: { gap: num(node.gap, 8) + 'px' } }, kids(node, render))
     }
     function Row({ node, render }) {
-      return h('div', { style: { ...box, display: 'flex', flexDirection: 'row', gap: num(node.gap, 8) + 'px', alignItems: 'center', flexWrap: 'wrap' } }, kids(node, render))
+      return h('div', { className: 'iui-row', style: { gap: num(node.gap, 8) + 'px' } }, kids(node, render))
     }
     function Card({ node, render }) {
-      return h('div', {
-        style: { border: '0.5px solid ' + C.line2, borderRadius: 'var(--dsw-radius-lg)', background: C.bg, padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: '8px' },
-      },
-        node.title ? h('div', { style: { fontSize: '15px', fontWeight: 500 } }, toText(node.title)) : null,
+      return h('div', { className: 'iui-card' },
+        node.title ? h('div', { className: 'iui-card-title' }, toText(node.title)) : null,
         kids(node, render))
     }
     function Heading({ node }) {
-      const size = node.level === 3 ? 16 : node.level === 2 ? 18 : 20
-      return h('div', { style: { ...box, fontSize: size + 'px', fontWeight: 600, lineHeight: 1.4 } }, toText(node.text))
+      const cls = node.level === 3 ? 'iui-h3' : node.level === 2 ? 'iui-h2' : 'iui-h1'
+      return h('div', { className: cls }, toText(node.text))
     }
     function Text({ node }) {
-      return h('div', { style: { ...box, fontSize: '13px', lineHeight: 1.6, color: C.sub } }, toText(node.text))
+      return h('div', { className: 'iui-text' }, toText(node.text))
     }
     function Callout({ node }) {
-      return h('div', { style: { borderLeft: '3px solid ' + toneColor(node.tone), background: C.bg2, borderRadius: '0 var(--dsw-radius-sm) var(--dsw-radius-sm) 0', padding: '8px 12px', fontSize: '13px', lineHeight: 1.6, color: C.text } }, toText(node.text))
+      return h('div', { className: 'iui-callout', style: { '--iui-tone': toneColor(node.tone) } }, toText(node.text))
     }
     function Badge({ node }) {
-      const c = toneColor(node.tone)
-      return h('span', { style: { display: 'inline-block', fontSize: '12px', lineHeight: 1.5, padding: '1px 8px', borderRadius: '999px', border: '0.5px solid ' + c, color: c } }, toText(node.text))
+      return h('span', { className: 'iui-badge', style: { '--iui-tone': toneColor(node.tone) } }, toText(node.text))
     }
     function Stat({ node }) {
-      return h('div', { style: { ...box } },
-        h('div', { style: { fontSize: '22px', fontWeight: 600, lineHeight: 1.3 } }, toText(node.value)),
-        h('div', { style: { fontSize: '12px', color: C.sub } }, toText(node.label)))
+      return h('div', null,
+        h('div', { className: 'iui-stat-value' }, toText(node.value)),
+        h('div', { className: 'iui-stat-label' }, toText(node.label)))
     }
     function KeyValue({ node }) {
       const items = Array.isArray(node.items) ? node.items : []
-      return h('dl', { style: { ...box, margin: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: '16px', rowGap: '4px', fontSize: '13px' } },
+      return h('dl', { className: 'iui-kv' },
         items.map((it, i) => h(React.Fragment, { key: i },
-          h('dt', { style: { color: C.sub } }, toText(it && it.k)),
-          h('dd', { style: { margin: 0 } }, toText(it && it.v)))))
+          h('dt', null, toText(it && it.k)),
+          h('dd', null, toText(it && it.v)))))
     }
     function Table({ node }) {
       const cols = Array.isArray(node.columns) ? node.columns : []
       const rows = Array.isArray(node.rows) ? node.rows : []
-      return h('div', { style: { ...box, overflowX: 'auto' } },
-        h('table', { style: { borderCollapse: 'collapse', fontSize: '13px', minWidth: '100%' } },
+      return h('div', { className: 'iui-table-wrap' },
+        h('table', { className: 'iui-table' },
           cols.length ? h('thead', null, h('tr', null, cols.map((c, i) =>
-            h('th', { key: i, style: { textAlign: 'left', padding: '6px 10px', borderBottom: '1px solid ' + C.line2, color: C.sub, fontWeight: 500 } }, toText(c))))) : null,
+            h('th', { key: i }, toText(c))))) : null,
           h('tbody', null, rows.map((r, i) => h('tr', { key: i },
             (Array.isArray(r) ? r : [r]).map((cell, j) =>
-              h('td', { key: j, style: { padding: '6px 10px', borderBottom: '0.5px solid ' + C.line } }, toText(cell))))))))
+              h('td', { key: j }, toText(cell))))))))
     }
     function Bar({ node }) {
       const value = num(node.value, 0)
       const max = num(node.max, 0) > 0 ? num(node.max, 0) : Math.max(1, value)
       const pct = Math.max(0, Math.min(1, value / max)) * 100
-      return h('div', { style: { ...box, display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px' } },
-        node.label ? h('span', { style: { minWidth: '5em', color: C.sub } }, toText(node.label)) : null,
-        h('div', { style: { flex: 1, height: '10px', borderRadius: '5px', background: C.bg2, overflow: 'hidden' } },
-          h('div', { style: { width: pct + '%', height: '100%', borderRadius: '5px', background: C.accent } })),
-        h('span', { style: { fontVariantNumeric: 'tabular-nums' } }, toText(node.value)))
+      return h('div', { className: 'iui-bar' },
+        node.label ? h('span', { className: 'iui-bar-label' }, toText(node.label)) : null,
+        h('div', { className: 'iui-bar-track' },
+          h('div', { className: 'iui-bar-fill', style: { width: pct + '%' } })),
+        h('span', { className: 'iui-num' }, toText(node.value)))
     }
     /**
      * v0.7 — state of an interactive primitive. A node with a `name` binds its
@@ -688,17 +761,17 @@ window.__ModuleLoader__.load({
       const [value, setValue] = useNamedOrCachedState(node, num(node.value, 0))
       const label = toText(node.label)
       const step = num(node.step, 1) > 0 ? num(node.step, 1) : 1
-      return h('label', { style: { ...box, display: 'flex', gap: '10px', alignItems: 'center', fontSize: '13px', cursor: 'pointer' } },
-        label ? h('span', { style: { color: C.sub } }, label) : null,
+      return h('label', { className: 'iui-slider' },
+        label ? h('span', { className: 'iui-label' }, label) : null,
         h('input', { type: 'range', min: num(node.min, 0), max: num(node.max, 100), step, value,
           'aria-label': label || 'value', 'aria-valuetext': String(value),
           onChange: (e) => setValue(Number(e.target.value)) }),
-        h('span', { style: { minWidth: '3em', fontVariantNumeric: 'tabular-nums' }, 'aria-hidden': true }, String(value)))
+        h('span', { className: 'iui-num', style: { minWidth: '2.5em' }, 'aria-hidden': true }, String(value)))
     }
     function Toggle({ node }) {
       const [on, setOn] = useNamedOrCachedState(node, Boolean(node.value))
-      return h('label', { style: { ...box, display: 'flex', gap: '8px', alignItems: 'center', fontSize: '13px', cursor: 'pointer' } },
-        h('input', { type: 'checkbox', checked: on, onChange: (e) => setOn(e.target.checked) }),
+      return h('label', { className: 'iui-switch' },
+        h('input', { type: 'checkbox', role: 'switch', checked: on, 'aria-checked': on, onChange: (e) => setOn(e.target.checked) }),
         toText(node.label))
     }
     /** v0.9 — a text field: its value is bound to `name` like a Slider's. */
@@ -706,14 +779,13 @@ window.__ModuleLoader__.load({
       const [value, setValue] = useNamedOrCachedState(node, toText(node.value))
       const label = toText(node.label)
       const inputId = useId()
-      return h('label', { htmlFor: inputId, style: { ...box, display: 'flex', gap: '8px', alignItems: 'center', fontSize: '13px' } },
-        label ? h('span', { style: { color: C.sub } }, label) : null,
+      return h('label', { htmlFor: inputId, className: 'iui-field' },
+        label ? h('span', { className: 'iui-label' }, label) : null,
         h('input', {
-          id: inputId, type: 'text', value: value === undefined || value === null ? '' : String(value),
+          id: inputId, type: 'text', className: 'iui-input',
+          value: value === undefined || value === null ? '' : String(value),
           placeholder: toText(node.placeholder), 'aria-label': label || 'text input',
           onChange: (e) => setValue(e.target.value),
-          style: { fontFamily: FONT, fontSize: '13px', padding: '4px 8px', borderRadius: 'var(--dsw-radius-sm)',
-            border: '0.5px solid ' + C.line2, background: C.bg, color: C.text, minWidth: '8em' },
         }))
     }
 
@@ -727,14 +799,13 @@ window.__ModuleLoader__.load({
       const [value, setValue] = useNamedOrCachedState(node, fallback)
       const label = toText(node.label)
       const selectId = useId()
-      return h('label', { htmlFor: selectId, style: { ...box, display: 'flex', gap: '8px', alignItems: 'center', fontSize: '13px' } },
-        label ? h('span', { style: { color: C.sub } }, label) : null,
+      return h('label', { htmlFor: selectId, className: 'iui-field' },
+        label ? h('span', { className: 'iui-label' }, label) : null,
         h('select', {
-          id: selectId, value: value === undefined || value === null ? '' : String(value),
+          id: selectId, className: 'iui-select',
+          value: value === undefined || value === null ? '' : String(value),
           'aria-label': label || 'select',
           onChange: (e) => setValue(e.target.value),
-          style: { fontFamily: FONT, fontSize: '13px', padding: '4px 8px', borderRadius: 'var(--dsw-radius-sm)',
-            border: '0.5px solid ' + C.line2, background: C.bg, color: C.text },
         }, options.map((o, i) => h('option', { key: i, value: o.value }, o.label))))
     }
 
@@ -747,9 +818,9 @@ window.__ModuleLoader__.load({
       if (tabs.length === 0) return null
       const tabId = (j) => baseId + '-tab-' + j
       const panelId = baseId + '-panel'
-      return h('div', { style: { ...box } },
-        h('div', { role: 'tablist', style: { display: 'flex', gap: '4px', borderBottom: '1px solid ' + C.line2, marginBottom: '8px' } },
-          tabs.map((t, j) => h('button', { key: j, id: tabId(j), type: 'button', role: 'tab',
+      return h('div', null,
+        h('div', { role: 'tablist', className: 'iui-tabs-list' },
+          tabs.map((t, j) => h('button', { key: j, id: tabId(j), type: 'button', role: 'tab', className: 'iui-tab',
             'aria-selected': j === selected, 'aria-controls': panelId, tabIndex: j === selected ? 0 : -1,
             onClick: () => setI(j),
             onKeyDown: (e) => {
@@ -759,10 +830,7 @@ window.__ModuleLoader__.load({
               setI(next)
               const el = e.currentTarget && e.currentTarget.parentElement && e.currentTarget.parentElement.children[next]
               if (el && el.focus) el.focus()
-            },
-            style: { padding: '4px 10px', fontSize: '13px', border: 'none', background: 'transparent', cursor: 'pointer',
-              color: j === selected ? C.text : C.sub, fontWeight: j === selected ? 600 : 400,
-              borderBottom: j === selected ? '2px solid ' + C.accent : '2px solid transparent' } }, toText(t.label)))),
+            } }, toText(t.label)))),
         cur ? h('div', { role: 'tabpanel', id: panelId, 'aria-labelledby': tabId(selected) },
           (Array.isArray(cur.children) ? cur.children : []).map((c, k) => h(React.Fragment, { key: k }, render(c)))) : null)
     }
@@ -815,12 +883,10 @@ window.__ModuleLoader__.load({
         } catch (err) { setStatus('error: ' + (err && err.message ? err.message : err)) }
       }
       const text = toText(node.label) || 'Button'
-      return h('button', { type: 'button', onClick,
-        'data-action': action ? Object.keys(action)[0] : undefined,
-        style: { fontFamily: FONT, fontSize: '13px', padding: '5px 12px', borderRadius: 'var(--dsw-radius-md)', cursor: 'pointer',
-          border: '0.5px solid ' + C.line2, background: C.bg, color: C.text } },
+      return h('button', { type: 'button', onClick, className: 'iui-btn',
+        'data-action': action ? Object.keys(action)[0] : undefined },
       text, action === undefined ? (n > 0 ? ' ×' + n : '') : null,
-      status && status !== 'working' ? h('span', { role: 'status', style: { marginLeft: '6px', fontSize: '12px', color: C.dim } }, status) : null)
+      status && status !== 'working' ? h('span', { role: 'status', className: 'iui-btn-status' }, status) : null)
     }
 
     /* ------------------------------------------------------------------ *
@@ -934,7 +1000,7 @@ window.__ModuleLoader__.load({
     function List({ node }) {
       const items = Array.isArray(node.items) ? node.items : []
       const Tag = node.ordered ? 'ol' : 'ul'
-      return h(Tag, { style: { ...box, margin: 0, paddingLeft: '20px', fontSize: '13px', lineHeight: 1.7 } },
+      return h(Tag, { className: 'iui-list' },
         items.map((it, i) => {
           const text = isObject(it) ? toText(it.text) : toText(it)
           const tone = isObject(it) && it.tone ? toneColor(it.tone) : undefined
@@ -942,30 +1008,29 @@ window.__ModuleLoader__.load({
         }))
     }
     function Code({ node }) {
-      return h('pre', { style: { ...box, margin: 0, padding: '8px 10px', borderRadius: 'var(--dsw-radius-sm)', background: C.bg2, fontSize: '12px', lineHeight: 1.5, overflowX: 'auto', fontFamily: 'var(--ds-font-family-code)', whiteSpace: 'pre' } }, toText(node.text))
+      return h('pre', { className: 'iui-code' }, toText(node.text))
     }
     function Progress({ node }) {
       const value = num(node.value, 0)
       const max = num(node.max, 100) > 0 ? num(node.max, 100) : 100
       const pct = Math.max(0, Math.min(1, value / max)) * 100
       const label = toText(node.label)
-      return h('div', { style: { ...box, display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px' } },
-        label ? h('span', { style: { color: C.sub, minWidth: '5em' } }, label) : null,
+      return h('div', { className: 'iui-progress' },
+        label ? h('span', { className: 'iui-label', style: { minWidth: '5em' } }, label) : null,
         h('div', { role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': max, 'aria-valuenow': value,
-          style: { flex: 1, height: '8px', borderRadius: '4px', background: C.bg2, overflow: 'hidden' } },
-          h('div', { style: { width: pct + '%', height: '100%', borderRadius: '4px', background: C.accent } })),
-        h('span', { style: { fontVariantNumeric: 'tabular-nums' } }, String(value) + '/' + String(max)))
+          className: 'iui-progress-track' },
+          h('div', { className: 'iui-progress-fill', style: { width: pct + '%' } })),
+        h('span', { className: 'iui-num' }, String(value) + '/' + String(max)))
     }
     function Accordion({ node, render }) {
       const items = (Array.isArray(node.items) ? node.items : []).filter(isObject)
-      return h('div', { style: { ...box, display: 'flex', flexDirection: 'column', gap: '4px' } },
-        items.map((it, i) => h('details', { key: i, style: { border: '0.5px solid ' + C.line2, borderRadius: 'var(--dsw-radius-sm)', padding: '6px 10px' } },
-          h('summary', { style: { fontSize: '13px', cursor: 'pointer' } }, toText(it.title)),
+      return h('div', { className: 'iui-stack', style: { gap: '4px' } },
+        items.map((it, i) => h('details', { key: i, className: 'iui-details' },
+          h('summary', null, toText(it.title)),
           (Array.isArray(it.children) ? it.children : []).map((c, k) => h(React.Fragment, { key: k }, render(c))))))
     }
     function Image({ node }) {
-      return h('img', { src: node.src, alt: toText(node.alt), loading: 'lazy',
-        style: { maxWidth: '100%', height: 'auto', borderRadius: 'var(--dsw-radius-sm)', display: 'block' },
+      return h('img', { src: node.src, alt: toText(node.alt), loading: 'lazy', className: 'iui-img',
         width: num(node.width, undefined) })
     }
 
@@ -995,9 +1060,11 @@ window.__ModuleLoader__.load({
       const xOf = (i) => padL + slot * i + slot / 2
       const yOf = (v) => padT + plotH * (1 - Math.max(0, Math.min(1, v / top)))
       const children = []
-      // baseline + the max tick on the left
-      children.push(h('line', { key: 'base', x1: padL, y1: padT + plotH, x2: W - padR, y2: padT + plotH, stroke: C.line2, strokeWidth: 1 }))
-      children.push(h('text', { key: 'max', x: 2, y: padT + 9, fontSize: 10, fill: C.dim }, (String(top) + (unit ? ' ' + unit : ''))))
+      // gridlines at 0 / 50 / 100 % + the top tick on the left
+      for (const [k, gy] of [['g0', padT + plotH], ['g5', padT + plotH / 2], ['g1', padT]]) {
+        children.push(h('line', { key: k, x1: padL, y1: gy, x2: W - padR, y2: gy, stroke: k === 'g0' ? C.line2 : C.line, strokeWidth: 1, strokeDasharray: k === 'g0' ? undefined : '3 3' }))
+      }
+      children.push(h('text', { key: 'max', x: 2, y: padT + 9, fontSize: 10, fill: C.dim }, String(top) + (unit ? ' ' + unit : '')))
       if (kind === 'bar') {
         const bw = Math.max(2, slot * 0.6)
         values.forEach((v, i) => {
@@ -1007,16 +1074,18 @@ window.__ModuleLoader__.load({
         })
       } else if (values.length) {
         const pts = values.map((v, i) => xOf(i).toFixed(1) + ',' + yOf(v).toFixed(1)).join(' ')
-        children.push(h('polyline', { key: 'line', points: pts, fill: 'none', stroke: C.accent, strokeWidth: 2, strokeLinejoin: 'round' }))
-        values.forEach((v, i) => children.push(h('circle', { key: 'c' + i, cx: xOf(i), cy: yOf(v), r: 3, fill: C.accent },
+        const area = pts + ' ' + xOf(values.length - 1).toFixed(1) + ',' + (padT + plotH) + ' ' + xOf(0).toFixed(1) + ',' + (padT + plotH)
+        children.push(h('polygon', { key: 'area', points: area, fill: C.accent, fillOpacity: 0.1 }))
+        children.push(h('polyline', { key: 'line', points: pts, fill: 'none', stroke: C.accent, strokeWidth: 2, strokeLinejoin: 'round', strokeLinecap: 'round' }))
+        values.forEach((v, i) => children.push(h('circle', { key: 'c' + i, cx: xOf(i), cy: yOf(v), r: 3.5, fill: C.bg, stroke: C.accent, strokeWidth: 2 },
           h('title', null, (labels[i] !== undefined ? toText(labels[i]) + ': ' : '') + String(v) + (unit ? ' ' + unit : '')))))
       }
       labels.forEach((lb, i) => {
         if (i >= slots) return
         children.push(h('text', { key: 'l' + i, x: xOf(i), y: H - 2, fontSize: 10, fill: C.dim, textAnchor: 'middle' }, toText(lb)))
       })
-      return h('div', { style: { ...box } },
-        h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', height: H, role: 'img',
+      return h('div', null,
+        h('svg', { className: 'iui-chart', viewBox: '0 0 ' + W + ' ' + H, width: '100%', height: H, role: 'img',
           'aria-label': (node.label ? toText(node.label) + ': ' : '') + 'chart of ' + values.length + ' values',
           style: { display: 'block', maxWidth: '100%' } }, children))
     }
@@ -1114,17 +1183,75 @@ window.__ModuleLoader__.load({
       return h('div', { style: { ...box } },
         h('iframe', {
           ref: iframeRef, title: 'intelligent-ui interactive script', srcDoc: srcdoc,
-          sandbox: 'allow-scripts',
-          style: { width: '100%', height: height + 'px', border: '0.5px solid ' + C.line2, borderRadius: 'var(--dsw-radius-sm)', background: 'transparent', display: 'block' },
+          sandbox: 'allow-scripts', className: 'iui-iframe',
+          style: { height: height + 'px' },
         }),
         error ? h('div', { role: 'status', style: { fontSize: '12px', color: C.dim, marginTop: '4px' } }, 'intelligent-ui: script error — ' + error) : null)
+    }
+
+    /* ------------------------------------------------------------------ *
+     *  v0.12 — Html: the inline-HTML escape hatch (sandboxed iframe)       *
+     * ------------------------------------------------------------------ */
+
+    const HTML_HEIGHT = { min: 60, max: 600, default: 160 }
+
+    /**
+     * Shared base styles for a model-written HTML block: it should feel like
+     * part of the answer — DSH's font and text colours (from the theme token
+     * snapshot) plus light defaults for common tags.
+     */
+    const HTML_BASE_CSS = [
+      'html,body{margin:0;padding:0;background:transparent}',
+      'body{font-family:var(--dsw-font-family, system-ui, -apple-system, "Segoe UI", sans-serif);font-size:var(--dsh-content-font-size, 14px);line-height:1.6;color:var(--dsw-alias-label-primary, #111)}',
+      '*{box-sizing:border-box}',
+      'h1{font-size:20px;font-weight:600;line-height:1.3;margin:0 0 8px}',
+      'h2{font-size:17px;font-weight:600;line-height:1.35;margin:0 0 6px}',
+      'h3{font-size:15px;font-weight:600;margin:0 0 4px}',
+      'p{margin:0 0 8px}',
+      'a{color:var(--dsw-alias-link)}',
+      'code,pre{font-family:var(--ds-font-family-code, ui-monospace, monospace);font-size:12px}',
+      'pre{padding:10px 12px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-2);overflow-x:auto}',
+      'button{font:inherit;padding:5px 12px;border-radius:var(--dsw-radius-md);border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);cursor:pointer}',
+      'button:hover{background:var(--dsw-alias-interactive-bg-hover)}',
+      'input,select{font:inherit;padding:5px 9px;border-radius:var(--dsw-radius-md);border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}',
+      'table{border-collapse:collapse;font-size:13px}',
+      'th,td{padding:6px 10px;border-bottom:1px solid var(--dsw-alias-border-l1);text-align:left}',
+      ':focus-visible{outline:2px solid var(--dsw-focus-ring-color);outline-offset:1px}',
+    ].join('')
+
+    /** Build the srcdoc for an Html node: theme tokens + the shared base styles + the model's HTML. */
+    function buildHtmlDocument(html, themeCss) {
+      return [
+        '<!doctype html><html><head><meta charset="utf-8">',
+        '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; img-src data: http: https:">',
+        '<meta name="viewport" content="width=device-width,initial-scale=1">',
+        '<style>', themeCss || '', '</style>',
+        '<style>', HTML_BASE_CSS, '</style>',
+        '</head><body>', String(html), '</body></html>',
+      ].join('')
+    }
+
+    /**
+     * Html {html: string, height?: number} — the HTML escape hatch.
+     * The HTML runs in the same kind of sandbox as Js (`iframe sandbox=allow-scripts`,
+     * CSP `default-src 'none'`); the theme token snapshot + a small base stylesheet
+     * are injected so it reads like part of the answer.
+     */
+    function Html({ node }) {
+      const html = toText(node.html)
+      const height = Math.min(HTML_HEIGHT.max, Math.max(HTML_HEIGHT.min, num(node.height, HTML_HEIGHT.default)))
+      const srcdoc = useMemo(() => buildHtmlDocument(html, themeTokenSnapshot()), [html, height])
+      return h('iframe', {
+        title: 'intelligent-ui html', srcDoc: srcdoc, sandbox: 'allow-scripts', className: 'iui-iframe',
+        style: { height: height + 'px' },
+      })
     }
 
     /** v0.7 — `Each` is expanded by bindNode before rendering; this is the never-hit fallback. */
     function Each() { return null }
 
     const TYPES = { Stack, Row, Card, Heading, Text, Callout, Badge, Stat, KeyValue, Table, Bar, Slider, Toggle, Tabs, Button,
-      List, Code, Progress, Accordion, Image, Js, Each, Chart, TextInput, Select }
+      List, Code, Progress, Accordion, Image, Js, Each, Chart, TextInput, Select, Html }
 
     /* ------------------------------------------------------------------ *
      *  v0.7 — the binding pass: `when`, `Each`, `{{ expr }}`               *
@@ -1331,9 +1458,10 @@ window.__ModuleLoader__.load({
           h(ActionsContext.Provider, { value: actionsEnv },
             h(NamedContext.Provider, { value: namedEnv },
               h(BlockContext.Provider, { value: block },
-                h('div', { style: { padding: '8px 0' }, 'data-host-compiled': hostBlock && hostBlock.ok ? '1' : undefined },
+                h('div', { className: 'iui-root', style: { padding: '4px 0' }, 'data-host-compiled': hostBlock && hostBlock.ok ? '1' : undefined },
+                  h(StyleLayer),
                   title ? h('div', { style: { fontSize: '12px', color: C.dim, marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' } },
-                    h('span', { style: { fontSize: '10px', letterSpacing: '.04em', textTransform: 'uppercase', border: '0.5px solid ' + C.line2, borderRadius: '4px', padding: '0 4px', color: C.dim } }, 'intelligent-ui'),
+                    h('span', { style: { fontSize: '10px', letterSpacing: '.04em', textTransform: 'uppercase', border: '1px solid ' + C.line, borderRadius: '4px', padding: '0 4px', color: C.dim } }, 'intelligent-ui'),
                     h('span', null, title)) : null,
                   bound.length === 1 ? renderNode(bound[0]) : bound.map((n, i) => h(React.Fragment, { key: i }, renderNode(n)))))))))
     }
@@ -1351,7 +1479,8 @@ window.__ModuleLoader__.load({
       // Exposed for unit tests only; not part of the plugin contract.
       __test: { parseTree, parsePartialTree, tryClosePrefix, blockIdOf, validateTree, LIMITS, TYPES, metaTitle, stateCache, blockHash, hashText, cacheGet, cacheSet, buildSandboxDocument, escapeScript, validateSavedState, readSessionState, readPersisted, writePersisted, LS_PREFIX, LS_MAX_KEYS, runButtonAction, ActionsContext, setClientRuntime: (v) => { clientRuntime = v },
         tokenizeExpr, parseExpr, evaluateAst, evalExpr, interpolate, templateProblem, exprProblem, collectStaticVars, bindNodes, bindNode, NamedContext, readNamed, nodeKey,
-        prefetchImages, prefetchedImages, getPartialFail: () => lastPartialFail, resetPartialFail: () => { lastPartialFail = null } },
+        prefetchImages, prefetchedImages, getPartialFail: () => lastPartialFail, resetPartialFail: () => { lastPartialFail = null },
+        IUI_CSS, StyleLayer, buildHtmlDocument, HTML_BASE_CSS, HTML_HEIGHT },
     }
   },
 })

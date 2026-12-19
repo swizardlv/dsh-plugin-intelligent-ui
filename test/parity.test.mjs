@@ -83,6 +83,11 @@ const SAMPLES = [
   { type: 'Select', options: [{ label: 'One' }] },
   { type: 'Slider', name: '__proto__' },
   { type: 'Each', of: '[1]', as: '__proto__', children: [] },
+  { type: 'Html', html: '<p>hi</p>' },
+  { type: 'Html', html: '<p>hi</p>', height: 120 },
+  { type: 'Html' },
+  { type: 'Html', html: '  ' },
+  { type: 'Html', html: '<b>x</b>', height: 'tall' },
 ]
 
 test('host and client validators agree on every sample', () => {

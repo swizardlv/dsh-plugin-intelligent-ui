@@ -3,6 +3,25 @@
 All notable changes to `@swizardlv/dsh-plugin-intelligent-ui`.
 Release notes for each tag are also on GitHub Releases.
 
+## v0.12.0 — 2026-12-19
+
+**Design pass + the `Html` escape hatch.**
+
+- A class-based stylesheet `IUI_CSS` (emitted by `StyleLayer` as one
+  `<style data-intelligent-ui="style">` per block): real hover / focus-visible / active
+  states, the DSH content font size (`var(--dsh-content-font-size, 14px)`), a type
+  scale (h1 20 / h2 17 / h3 15), `--iui-tone` + `color-mix()` tinted Callout / Badge,
+  rounded table with header + row hover, a switch-style Toggle, accent-colored Slider,
+  hover Buttons, tab indicator, chart gridlines + area fill.
+- All primitives render `className`s instead of scattered inline style objects
+  (dynamic values like gap / width stay inline).
+- New node `Html {html, height?}` — the inline-HTML escape hatch: model HTML in a
+  sandboxed iframe (`allow-scripts`, CSP `default-src 'none'`) with the DSH theme
+  token snapshot plus a small shared base stylesheet. height 60–600, default 160.
+- Validation for Html (host + client, parity); FORMAT_GUIDE gains the Html line.
+- Tests: 165 total (adds `test/design.test.mjs`).
+- Design: `docs/superpowers/specs/2026-12-19-intelligent-ui-v0.12-design.md`.
+
 ## v0.11.0 — 2026-12-19
 
 **Host compile projection — the `sessionProjections` unit `intelligentUi`.**

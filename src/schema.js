@@ -19,7 +19,7 @@ export const TYPES = [
   'Stack', 'Row', 'Card', 'Heading', 'Text', 'Callout', 'Badge', 'Stat', 'KeyValue',
   'Table', 'Bar', 'Slider', 'Toggle', 'Tabs', 'Button',
   'List', 'Code', 'Progress', 'Accordion', 'Image', 'Js',
-  'Each', 'Chart', 'TextInput', 'Select',
+  'Each', 'Chart', 'TextInput', 'Select', 'Html',
 ]
 
 /** A name an expression can bind: letters, digits, _ and $; not a leading digit. */
@@ -145,6 +145,12 @@ export function validateTree(root) {
       const v = node.action[known[0]]
       if (typeof v !== 'string' || v.trim() === '') bad(path + '.action.' + known[0], 'must be a non-empty string')
       else if (v.length > 2000) bad(path + '.action.' + known[0], 'must be under 2000 characters')
+    }
+    /* ---------------------------- v0.12 Html ---------------------------- */
+    if (node.type === 'Html') {
+      if (typeof node.html !== 'string' || node.html.trim() === '') bad(path + '.html', 'must be a non-empty HTML string')
+      else if (node.html.length > 32 * 1024) bad(path + '.html', 'must be under 32 KiB')
+      if (node.height !== undefined && (typeof node.height !== 'number' || !Number.isFinite(node.height))) bad(path + '.height', 'must be a finite number')
     }
     /* ---------------------------- v0.9 inputs ---------------------------- */
     if (node.type === 'TextInput') {

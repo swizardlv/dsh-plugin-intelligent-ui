@@ -188,6 +188,7 @@ test('IntelligentUiFence wraps a valid tree in an error boundary', () => {
   let guard = 0
   while (inner && typeof inner.type !== 'string' && guard++ < 10) inner = inner.children[0]
   assert.equal(inner.type, 'div')
-  // children: [titleBar|null, rendered node]
-  assert.equal(inner.children[1].type, mod.__test.TYPES.Heading)
+  // children: [StyleLayer, titleBar|null, rendered node] — v0.12 adds the style layer
+  assert.equal(typeof inner.children[0].type, 'function')
+  assert.equal(inner.children[inner.children.length - 1].type, mod.__test.TYPES.Heading)
 })

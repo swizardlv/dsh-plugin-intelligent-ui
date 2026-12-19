@@ -76,6 +76,7 @@ It is not affiliated with OpenAI.
 | `Accordion` | `items: [{title, children}]` |
 | `Image` | `src` (http(s):// or data:image/ URL), `alt?`, `width?` |
 | `Js` | `code` (vanilla JS, ≤ 64 KiB), `height?` — runs in a sandboxed iframe |
+| `Html` | `html`, `height?` (60–600) — raw HTML in a sandboxed iframe (escape hatch) |
 
 ## Install
 
@@ -93,7 +94,7 @@ Requires DSH `^0.3.0-rc.3` (`dsh.engines.dsh`).
 ## Development
 
 ```
-npm test     # node --test — 157 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart, inputs-security, perf, compile
+npm test     # node --test — 165 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart, inputs-security, perf, compile, design
 npm run check  # syntax check + tests
 ```
 
@@ -104,6 +105,18 @@ MIT — see [LICENSE](LICENSE).
 ## Release notes
 
 Version history, newest first. Each version has a detail section in the [CHANGELOG](CHANGELOG.md).
+
+### v0.12 — design pass + `Html` escape hatch
+
+A class-based stylesheet (`IUI_CSS`, one `<style data-intelligent-ui="style">` per block)
+replaces scattered inline styles: hover/focus states on every control, the DSH content
+font size (`var(--dsh-content-font-size, 14px)`), a type scale, tone-tinted Callout /
+Badge, a rounded Table with header + row hover, a switch Toggle, accent-colored Slider,
+chart gridlines and area fill.
+
+New `Html` node — the inline-HTML escape hatch: `{"type":"Html","html":"<p>hi</p>","height":180}`
+renders the model's HTML in a sandboxed iframe (`allow-scripts`, CSP `default-src 'none'`)
+with the DSH theme token snapshot + a small shared base stylesheet.
 
 ### v0.11 — Host compile projection (`sessionProjections`)
 

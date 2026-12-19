@@ -69,6 +69,12 @@ The root is one node object with a \`type\` field. Layout nodes carry
   vanilla JS (no React/JSX), max 64 KiB. Example:
   {"type":"Js","code":"const b=document.createElement('button');b.textContent='Count: '+(ui.state.n||0);b.onclick=()=>{ui.state.n=(ui.state.n||0)+1;b.textContent='Count: '+ui.state.n;ui.save(ui.state)};ui.root.appendChild(b)","height":60}
 
+- HTML escape hatch: Html {html, height?}: raw model-written HTML in a sandboxed iframe
+  (same sandbox as Js: allow-scripts, CSP default-src 'none'). Theme token snapshot plus a
+  small base stylesheet (h1/h2/h3, p, table, button, input, code) are injected, so it looks
+  like part of the answer. Use it only when the primitives cannot express the answer (e.g.
+  a canvas game, Web Audio, an exotic layout). height 60-600, default 160; html ≤ 32 KiB.
+
 Optional: put a title in the fence info string — \`\`\`intelligent-ui title="My chart" —
 to add a small caption above the block.
 
