@@ -521,9 +521,9 @@
   <p class="kicker">实现</p>
   <h2>怎么做到的</h2>
   <ol>
-    <li><b>Client 半（client.js）</b>：在 <code>conversation.chat.markdown.fence</code> 插槽上注册一层（<code>key: 'intelligent-ui'</code>）。收到 <code>{ code, streaming, meta }</code>。</li>
+    <li><b>Client 部分（client.js）</b>：在 <code>conversation.chat.markdown.fence</code> 插槽上注册一层（<code>key: 'intelligent-ui'</code>）。收到 <code>{ code, streaming, meta }</code>。</li>
     <li><b>解析</b>：<code>parseTree</code>（JSON）或 <code>compileJsx</code>（JSX-lite）→ <code>validateTree</code> → <code>bindNodes</code>（表达式求值）→ 递归 <code>renderNode</code>。</li>
-    <li><b>Host 半（index.js）</b>：<code>systemPrompt.section</code> 教模型格式；<code>intelligent_ui_check</code> 工具给模型自查；一个 <code>sessionProjections</code> 单元 <code>intelligentUi</code> 把块编译结果投影给 Client（<code>useProjection</code>）。</li>
+    <li><b>Host 部分（index.js）</b>：<code>systemPrompt.section</code> 教模型格式；<code>intelligent_ui_check</code> 工具给模型自查；一个 <code>sessionProjections</code> 单元 <code>intelligentUi</code> 把块编译结果投影给 Client（<code>useProjection</code>）。</li>
     <li><b>状态</b>：<code>name</code> 绑到 named scope，写 <code>localStorage</code>（按 sessionId + blockId）。</li>
     <li><b>安全</b>：块只是数据，没有 eval；<code>Js</code>/<code>Html</code> 走 iframe sandbox；危险键永远不进作用域。</li>
   </ol>
@@ -583,7 +583,7 @@ plugin_manager action: install_bundle target: /absolute/path/to/dsh-plugin-intel
   <p>仓库：<a href="https://github.com/swizardlv/dsh-plugin-intelligent-ui">github.com/swizardlv/dsh-plugin-intelligent-ui</a> ·
   最新版：<a href="https://github.com/swizardlv/dsh-plugin-intelligent-ui/releases/tag/v0.19.0">v0.19.0</a> ·
   要求 DSH <code>^0.3.0-rc.3</code>。</p>
-  <p>源码：<code>client.js</code>（Client 半）、<code>index.js</code>（Host 半）、<code>src/</code>（schema、expr、jsx、compile、partial、sandbox）。</p>
+  <p>源码：<code>client.js</code>（Client 部分）、<code>index.js</code>（Host 部分）、<code>src/</code>（schema、expr、jsx、compile、partial、sandbox）。</p>
 </section>
 
 <div class="foot">

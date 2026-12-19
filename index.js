@@ -1,9 +1,9 @@
 /**
- * Host half of dsh-plugin-intelligent-ui.
+ * Host side of dsh-plugin-intelligent-ui.
  *
  * Two things:
  *  - a system-prompt section that teaches the ```intelligent-ui fenced block
- *    (a declarative JSON component tree the client half renders);
+ *    (a declarative JSON component tree the client side renders);
  *  - the `intelligent_ui_check` tool: validate a candidate block's JSON text
  *    and report the problems, so the model can fix a block before writing it.
  */

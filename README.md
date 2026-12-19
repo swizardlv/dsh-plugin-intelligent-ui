@@ -16,12 +16,12 @@ It is not affiliated with OpenAI.
 
 ## What it does
 
-- **Host half** (`index.js`): registers one system-prompt section
+- **Host side** (`index.js`): registers one system-prompt section
   (`intelligent-ui:format`, order 4000) that teaches the model the block
   syntax and the available primitives, plus the **`intelligent_ui_check`**
   tool: the model passes the JSON text of a candidate block and gets
   `{ok, problems}` back (and a node/type summary when valid).
-- **Client half** (`client.js`): registers a layer on the
+- **Client side** (`client.js`): registers a layer on the
   `conversation.chat.markdown.fence` slot with `key: 'intelligent-ui'`. The
   layer parses the block's JSON and renders the component tree.
 - **Safety**: the block is **data only** — no `eval`, no `new Function`, no

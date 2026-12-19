@@ -13,10 +13,10 @@ React 组件——堆叠布局、数值、表格、条形、标签页、滑块�
 
 ## 它做什么
 
-- **Host 半**（`index.js`）：注册一段 system prompt section（`intelligent-ui:format`，order 4000），
+- **Host 部分**（`index.js`）：注册一段 system prompt section（`intelligent-ui:format`，order 4000），
   教模型这个块的语法和可用的原语；外加 **`intelligent_ui_check`** 工具：模型把候选块的 JSON 文本交给它，
   得到 `{ok, problems}`（合法时还附节点数/类型摘要）。
-- **Client 半**（`client.js`）：在 `conversation.chat.markdown.fence` 插槽上注册一个 `key: 'intelligent-ui'`
+- **Client 部分**（`client.js`）：在 `conversation.chat.markdown.fence` 插槽上注册一个 `key: 'intelligent-ui'`
   的层，解析块的 JSON 并渲染组件树。
 - **安全**：块**只是数据**——没有 `eval`、没有 `new Function`、没有脚本。未知 type 渲染占位符。
   上限：32 KiB 代码、深度 24、300 个节点。

@@ -35,8 +35,8 @@ dsh-plugin-intelligent-ui/
 ├── README.md  README.zh.md
 ├── package.json
 ├── cordis.patch.yml
-├── index.js                     # Host half: systemPrompt.section
-├── client.js                    # Client half: fence 层 + 原语
+├── index.js                     # Host side: systemPrompt.section
+├── client.js                    # Client side: fence 层 + 原语
 ├── src/                         # 可测的纯逻辑（Node 可直接 import）
 │   ├── schema.js                # 节点校验 / 规范化
 │   └── model.js                 # buildTree(code, {streaming}) → {ok, tree, error}

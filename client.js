@@ -1,5 +1,5 @@
 /**
- * Client half of dsh-plugin-intelligent-ui.
+ * Client side of dsh-plugin-intelligent-ui.
  *
  * Registers one layer on the language-keyed Markdown fence slot
  * (`conversation.chat.markdown.fence`, kind: hoc). When the model writes an
