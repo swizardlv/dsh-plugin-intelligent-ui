@@ -332,8 +332,8 @@
     {"type":"Button","label":"14 g","set":{"pick":"14"}},
     {"type":"Button","label":"100 g","set":{"pick":"100"}}
   ]},
-  {"type":"Callout","tone":"ok","text":"答对了：7 个贝果放 14 g 盐。","when":"pick == '14'"},
-  {"type":"Callout","tone":"err","text":"再想想。","when":"pick != '' && pick != '14'"}
+  {"type":"Callout","tone":"ok","text":"答对了：7 个贝果放 14 g 盐。","when":"pick == 14"},
+  {"type":"Callout","tone":"err","text":"再想想。","when":"pick != '' && pick != 14"}
 ]}</script>
   <div class="iui-mount"></div>
   <figcaption>三个按钮各自 set 一个 pick；when 根据 pick 的值显示不同 Callout。</figcaption>
@@ -345,8 +345,8 @@
     {"type":"Button","label":"14 g","set":{"pick":"14"}},
     {"type":"Button","label":"100 g","set":{"pick":"100"}}
   ]},
-  {"type":"Callout","tone":"ok","text":"答对了：7 个贝果放 14 g 盐。","when":"pick == '14'"},
-  {"type":"Callout","tone":"err","text":"再想想。","when":"pick != '' &amp;&amp; pick != '14'"}
+  {"type":"Callout","tone":"ok","text":"答对了：7 个贝果放 14 g 盐。","when":"pick == 14"},
+  {"type":"Callout","tone":"err","text":"再想想。","when":"pick != '' &amp;&amp; pick != 14"}
 ]}</code></pre></details>
   <p>试试这两个动作按钮：第一个把一句话写进「输入框」并「发出」，第二个复制到剪贴板。</p>
   <figure class="demo" data-iui data-session="button-action" data-meta="">

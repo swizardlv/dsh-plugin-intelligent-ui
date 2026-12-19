@@ -62,8 +62,8 @@ export const DEMOS = {
     {"type":"Button","label":"14 g","set":{"pick":"14"}},
     {"type":"Button","label":"100 g","set":{"pick":"100"}}
   ]},
-  {"type":"Callout","tone":"ok","text":"答对了：7 个贝果放 14 g 盐。","when":"pick == '14'"},
-  {"type":"Callout","tone":"err","text":"再想想。","when":"pick != '' && pick != '14'"}
+  {"type":"Callout","tone":"ok","text":"答对了：7 个贝果放 14 g 盐。","when":"pick == 14"},
+  {"type":"Callout","tone":"err","text":"再想想。","when":"pick != '' && pick != 14"}
 ]}`,
 
   'each-list': `{"type":"Stack","gap":8,"vars":{"items":["面粉","水","盐","酵母"]},"children":[
