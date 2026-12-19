@@ -29,6 +29,285 @@ window.__ModuleLoader__.load({
 
     const TONES = new Set(['info', 'ok', 'warn', 'err'])
 
+    /* ------------------------------------------------------------------ *
+     *  v0.7 — the expression language (inline copy of src/expr.js)        *
+     * ------------------------------------------------------------------ */
+
+    const EXPR_LIMITS = { maxLength: 500, maxDepth: 20 }
+
+    /** Cut an expression into tokens. Throws a SyntaxError on a bad character. */
+    function tokenizeExpr(src) {
+      const out = []
+      let i = 0
+      const n = src.length
+      while (i < n) {
+        const ch = src[i]
+        if (ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r') { i++; continue }
+        if (ch >= '0' && ch <= '9') {
+          let j = i + 1
+          while (j < n && /[0-9]/.test(src[j])) j++
+          if (src[j] === '.' && /[0-9]/.test(src[j + 1] || '')) { j++; while (j < n && /[0-9]/.test(src[j])) j++ }
+          out.push({ type: 'num', value: Number(src.slice(i, j)), pos: i })
+          i = j
+          continue
+        }
+        if (ch === '"' || ch === "'") {
+          let j = i + 1
+          let s = ''
+          for (; j < n; j++) {
+            const c = src[j]
+            if (c === ch) break
+            if (c === '\\') {
+              const e = src[j + 1]
+              if (e === undefined) throw new SyntaxError('unterminated string at ' + i)
+              s += e === 'n' ? '\n' : e === 't' ? '\t' : e
+              j++
+            } else s += c
+          }
+          if (j >= n) throw new SyntaxError('unterminated string at ' + i)
+          out.push({ type: 'str', value: s, pos: i })
+          i = j + 1
+          continue
+        }
+        if (/[A-Za-z_$]/.test(ch)) {
+          let j = i + 1
+          while (j < n && /[A-Za-z0-9_$]/.test(src[j])) j++
+          out.push({ type: 'ident', value: src.slice(i, j), pos: i })
+          i = j
+          continue
+        }
+        const three = src.slice(i, i + 3)
+        const two = src.slice(i, i + 2)
+        if (three === '===' || three === '!==') { out.push({ type: 'op', value: three, pos: i }); i += 3; continue }
+        if (['==', '!=', '<=', '>=', '&&', '||'].includes(two)) { out.push({ type: 'op', value: two, pos: i }); i += 2; continue }
+        if ('+-*/%<>!?:.()[],'.includes(ch)) { out.push({ type: 'op', value: ch, pos: i }); i++; continue }
+        throw new SyntaxError('unexpected character ' + JSON.stringify(ch) + ' at ' + i)
+      }
+      return out
+    }
+
+    const EXPR_BINARY = { '||': 1, '&&': 2, '==': 3, '!=': 3, '===': 3, '!==': 3, '<': 4, '<=': 4, '>': 4, '>=': 4, '+': 5, '-': 5, '*': 6, '/': 6, '%': 6 }
+
+    /** Parse one expression string into an AST. Throws a SyntaxError when malformed. */
+    function parseExpr(src) {
+      if (typeof src !== 'string') throw new SyntaxError('expression must be a string')
+      if (src.length > EXPR_LIMITS.maxLength) throw new SyntaxError('expression is too long')
+      const toks = tokenizeExpr(src)
+      if (toks.length === 0) throw new SyntaxError('empty expression')
+      let i = 0
+      let depth = 0
+      const peek = () => toks[i]
+      const take = () => toks[i++]
+      const expect = (v) => {
+        const t = take()
+        if (!t || t.type === 'str' || t.value !== v) throw new SyntaxError('expected ' + JSON.stringify(v) + (t ? ' at ' + t.pos : ' at end'))
+        return t
+      }
+      const bump = () => { if (++depth > EXPR_LIMITS.maxDepth) throw new SyntaxError('expression nested too deeply') }
+
+      function primary() {
+        const t = take()
+        if (!t) throw new SyntaxError('unexpected end of expression')
+        if (t.type === 'num' || t.type === 'str') return { k: 'lit', v: t.value }
+        if (t.type === 'ident') {
+          if (t.value === 'true') return { k: 'lit', v: true }
+          if (t.value === 'false') return { k: 'lit', v: false }
+          if (t.value === 'null') return { k: 'lit', v: null }
+          return { k: 'var', name: t.value }
+        }
+        if (t.type === 'op' && t.value === '(') { bump(); const e = ternary(); depth--; expect(')'); return e }
+        if (t.type === 'op' && t.value === '[') {
+          bump()
+          const items = []
+          if (peek() && peek().type === 'op' && peek().value === ']') { take(); depth--; return { k: 'arr', items } }
+          for (;;) {
+            items.push(ternary())
+            const nx = peek()
+            if (nx && nx.type === 'op' && nx.value === ',') { take(); continue }
+            break
+          }
+          depth--
+          expect(']')
+          return { k: 'arr', items }
+        }
+        if (t.type === 'op' && (t.value === '-' || t.value === '!' || t.value === '+')) return { k: 'un', op: t.value, a: unary() }
+        throw new SyntaxError('unexpected token ' + JSON.stringify(t.value) + ' at ' + t.pos)
+      }
+
+      function suffix() {
+        let e = primary()
+        for (;;) {
+          const t = peek()
+          if (!t) break
+          if (t.type === 'op' && t.value === '.') { take(); const p = take(); if (!p || p.type !== 'ident') throw new SyntaxError('expected a property name after .'); e = { k: 'get', obj: e, prop: { k: 'lit', v: p.value } }; continue }
+          if (t.type === 'op' && t.value === '[') { take(); const idx = ternary(); expect(']'); e = { k: 'get', obj: e, prop: idx }; continue }
+          if (t.type === 'op' && t.value === '(') {
+            take(); const args = []
+            if (peek() && peek().type === 'op' && peek().value === ')') take()
+            else { for (;;) { args.push(ternary()); const nx = peek(); if (nx && nx.type === 'op' && nx.value === ',') { take(); continue } break } expect(')') }
+            e = { k: 'call', fn: e, args }
+            continue
+          }
+          break
+        }
+        return e
+      }
+
+      function unary() {
+        const t = peek()
+        if (t && t.type === 'op' && (t.value === '-' || t.value === '!' || t.value === '+')) { take(); return { k: 'un', op: t.value, a: unary() } }
+        return suffix()
+      }
+
+      function binary(minPrec) {
+        let left = unary()
+        for (;;) {
+          const t = peek()
+          if (!t || t.type !== 'op') break
+          const prec = EXPR_BINARY[t.value]
+          if (prec === undefined || prec < minPrec) break
+          take()
+          const right = binary(prec + 1)
+          left = { k: 'bin', op: t.value, a: left, b: right }
+        }
+        return left
+      }
+
+      function ternary() {
+        const cond = binary(1)
+        const t = peek()
+        if (t && t.type === 'op' && t.value === '?') {
+          take(); bump()
+          const a = ternary()
+          expect(':')
+          const b = ternary()
+          depth--
+          return { k: 'tern', c: cond, a, b }
+        }
+        return cond
+      }
+
+      const ast = ternary()
+      if (i < toks.length) throw new SyntaxError('unexpected token ' + JSON.stringify(toks[i].value) + ' at ' + toks[i].pos)
+      return ast
+    }
+
+    const exprHas = (o, k) => Object.prototype.hasOwnProperty.call(o, k)
+
+    function exprMember(obj, prop) {
+      if (obj === null || obj === undefined) return undefined
+      if (typeof prop === 'number') {
+        if (Array.isArray(obj) || typeof obj === 'string') return obj[prop]
+        return undefined
+      }
+      if (typeof obj === 'object' || typeof obj === 'string') {
+        if (typeof prop === 'string' && exprHas(obj, prop)) return obj[prop]
+        if (Array.isArray(obj) && prop === 'length') return obj.length
+        if (typeof obj === 'string' && prop === 'length') return obj.length
+      }
+      return undefined
+    }
+
+    function exprTruthy(v) { return Array.isArray(v) ? v.length > 0 : Boolean(v) }
+
+    function exprHelper(name, args) {
+      switch (name) {
+        case 'len': return args[0] == null ? 0 : (Array.isArray(args[0]) || typeof args[0] === 'string') ? args[0].length : Object.keys(args[0]).length
+        case 'String': return String(args[0] ?? '')
+        case 'Number': return Number(args[0])
+        case 'round': return Math.round(Number(args[0]))
+        case 'floor': return Math.floor(Number(args[0]))
+        case 'ceil': return Math.ceil(Number(args[0]))
+        case 'max': return Math.max(...args.map(Number))
+        case 'min': return Math.min(...args.map(Number))
+        case 'join': return Array.isArray(args[0]) ? args[0].join(args[1] ?? ', ') : ''
+        case 'upper': return String(args[0] ?? '').toUpperCase()
+        case 'lower': return String(args[0] ?? '').toLowerCase()
+      }
+      return undefined
+    }
+
+    /** Evaluate an AST against a scope object. Never throws on missing members. */
+    function evaluateAst(ast, scope) {
+      switch (ast.k) {
+        case 'lit': return ast.v
+        case 'var': return scope && exprHas(scope, ast.name) ? scope[ast.name] : undefined
+        case 'get': return exprMember(evaluateAst(ast.obj, scope), evaluateAst(ast.prop, scope))
+        case 'arr': return ast.items.map((it) => evaluateAst(it, scope))
+        case 'un': {
+          const a = evaluateAst(ast.a, scope)
+          if (ast.op === '!') return !exprTruthy(a)
+          if (ast.op === '-') return -Number(a)
+          return Number(a)
+        }
+        case 'tern': return exprTruthy(evaluateAst(ast.c, scope)) ? evaluateAst(ast.a, scope) : evaluateAst(ast.b, scope)
+        case 'bin': {
+          const a = evaluateAst(ast.a, scope)
+          if (ast.op === '&&') return exprTruthy(a) ? evaluateAst(ast.b, scope) : a
+          if (ast.op === '||') return exprTruthy(a) ? a : evaluateAst(ast.b, scope)
+          const b = evaluateAst(ast.b, scope)
+          switch (ast.op) {
+            case '+': return (typeof a === 'string' || typeof b === 'string') ? String(a ?? '') + String(b ?? '') : Number(a) + Number(b)
+            case '-': return Number(a) - Number(b)
+            case '*': return Number(a) * Number(b)
+            case '/': return Number(b) === 0 ? NaN : Number(a) / Number(b)
+            case '%': return Number(a) % Number(b)
+            case '==': case '===': return a === b
+            case '!=': case '!==': return a !== b
+            case '<': return a < b
+            case '<=': return a <= b
+            case '>': return a > b
+            case '>=': return a >= b
+          }
+          return undefined
+        }
+        case 'call': {
+          if (ast.fn.k !== 'var') return undefined
+          return exprHelper(ast.fn.name, ast.args.map((x) => evaluateAst(x, scope)))
+        }
+      }
+      return undefined
+    }
+
+    /** Parse + evaluate an expression string; undefined on a syntax error. */
+    function evalExpr(src, scope) {
+      try { return evaluateAst(parseExpr(src), scope) } catch (e) { return undefined }
+    }
+
+    /** Replace every `{{ expression }}` in `text` with its value. */
+    function interpolate(text, scope) {
+      if (typeof text !== 'string' || text.indexOf('{{') < 0) return text
+      return text.replace(/\{\{([\s\S]*?)\}\}/g, (_m, inner) => {
+        const v = evalExpr(inner, scope)
+        if (v === undefined || v === null) return ''
+        if (typeof v === 'object') { try { return JSON.stringify(v) } catch (e) { return '' } }
+        return String(v)
+      })
+    }
+
+    /** True when a string carries a `{{…}}` placeholder. */
+    function hasTemplateExpr(text) { return typeof text === 'string' && /\{\{[\s\S]*?\}\}/.test(text) }
+
+    /** Report one bad `{{…}}` expression inside a text; '' when fine. */
+    function templateProblem(text) {
+      if (typeof text !== 'string') return ''
+      const re = /\{\{([\s\S]*?)\}\}/g
+      let m
+      while ((m = re.exec(text)) !== null) {
+        try { parseExpr(m[1]) } catch (e) { return 'invalid expression: ' + String((e && e.message) || e) }
+      }
+      return ''
+    }
+
+    /** Report one bad expression field; '' when fine. */
+    function exprProblem(v) {
+      if (typeof v !== 'string' || v.trim() === '') return 'must be a non-empty expression string'
+      try { parseExpr(v); return '' } catch (e) { return 'invalid expression: ' + String((e && e.message) || e) }
+    }
+
+    const IDENT_RE = /^[A-Za-z_$][A-Za-z0-9_$]*$/
+    const NAMED_TYPES = ['Slider', 'Toggle', 'Tabs']
+
     /** A plain object, not null and not an array. */
     function isObject(v) {
       return v !== null && typeof v === 'object' && !Array.isArray(v)
@@ -54,6 +333,12 @@ window.__ModuleLoader__.load({
       const problems = []
       let count = 0
       const bad = (path, why) => { if (problems.length < 20) problems.push(path + ': ' + why) }
+      /** v0.7: report a bad `{{ expression }}` in a plain string / nested string value. */
+      const scanTemplate = (v, p) => {
+        if (typeof v === 'string') { if (v.includes('{{')) { const pr = templateProblem(v); if (pr) bad(p, pr) } return }
+        if (Array.isArray(v)) { v.forEach((x, i) => scanTemplate(x, p + '[' + i + ']')); return }
+        if (isObject(v) && typeof v.type !== 'string') { for (const k of Object.keys(v)) scanTemplate(v[k], p + '.' + k) }
+      }
       const visit = (node, path, depth) => {
         if (depth > LIMITS.maxDepth) { bad(path, 'depth exceeds ' + LIMITS.maxDepth); return }
         count += 1
@@ -68,12 +353,21 @@ window.__ModuleLoader__.load({
         if (node.text !== undefined && !isText(node.text)) bad(path + '.text', 'must be a string or number')
         if (node.title !== undefined && !isText(node.title)) bad(path + '.title', 'must be a string or number')
         if (node.label !== undefined && !isText(node.label)) bad(path + '.label', 'must be a string or number')
+        if (node.type !== 'Js') {
+          // v0.7: `{{ expression }}` in any string field (except the expression fields themselves)
+          for (const k of Object.keys(node)) {
+            if (k === 'type' || k === 'when' || k === 'of' || k === 'as' || k === 'index') continue
+            if (k === 'children' || k === 'tabs' || k === 'items' || k === 'vars') continue
+            scanTemplate(node[k], path + '.' + k)
+          }
+        }
         if (node.type === 'Tabs') {
           if (!Array.isArray(node.tabs)) { bad(path + '.tabs', 'must be an array'); return }
           node.tabs.forEach((t, i) => {
             const tp = path + '.tabs[' + i + ']'
             if (!isObject(t)) { bad(tp, 'tab must be an object'); return }
             if (!isText(t.label)) bad(tp + '.label', 'must be a string or number')
+            else if (node.type !== 'Js') scanTemplate(t.label, tp + '.label')
             if (!Array.isArray(t.children)) bad(tp + '.children', 'must be an array')
             else t.children.forEach((c, j) => visit(c, tp + '.children[' + j + ']', depth + 1))
           })
@@ -84,6 +378,7 @@ window.__ModuleLoader__.load({
             const ip = path + '.items[' + i + ']'
             if (!isObject(it)) { bad(ip, 'item must be an object'); return }
             if (!isText(it.title)) bad(ip + '.title', 'must be a string or number')
+            else scanTemplate(it.title, ip + '.title')
             if (!Array.isArray(it.children)) bad(ip + '.children', 'must be an array')
             else it.children.forEach((c, j) => visit(c, ip + '.children[' + j + ']', depth + 1))
           })
@@ -91,8 +386,9 @@ window.__ModuleLoader__.load({
         if (node.type === 'List') {
           if (!Array.isArray(node.items)) { bad(path + '.items', 'must be an array'); return }
           node.items.forEach((it, i) => {
-            if (isObject(it)) { if (!isText(it.text)) bad(path + '.items[' + i + '].text', 'must be a string or number') }
+            if (isObject(it)) { if (!isText(it.text)) bad(path + '.items[' + i + '].text', 'must be a string or number'); else scanTemplate(it.text, path + '.items[' + i + '].text') }
             else if (!isText(it)) bad(path + '.items[' + i + ']', 'must be a string or an object')
+            else scanTemplate(it, path + '.items[' + i + ']')
           })
         }
         if (node.type === 'Image') {
@@ -115,6 +411,22 @@ window.__ModuleLoader__.load({
           const v = node.action[known[0]]
           if (typeof v !== 'string' || v.trim() === '') bad(path + '.action.' + known[0], 'must be a non-empty string')
           else if (v.length > 2000) bad(path + '.action.' + known[0], 'must be under 2000 characters')
+        }
+        /* -------------------------- v0.7 expression layer -------------------------- */
+        if (node.when !== undefined) {
+          const p = exprProblem(node.when)
+          if (p) bad(path + '.when', p)
+        }
+        if (node.name !== undefined) {
+          if (!NAMED_TYPES.includes(node.type)) bad(path + '.name', 'only a Slider, Toggle or Tabs node may carry a name')
+          else if (typeof node.name !== 'string' || !IDENT_RE.test(node.name)) bad(path + '.name', 'must be an identifier (letters, digits, _ or $)')
+        }
+        if (node.vars !== undefined && !isObject(node.vars)) bad(path + '.vars', 'must be an object')
+        if (node.type === 'Each') {
+          if (node.of === undefined) bad(path + '.of', 'must be a non-empty expression string')
+          else { const p = exprProblem(node.of); if (p) bad(path + '.of', p) }
+          if (node.as !== undefined && (typeof node.as !== 'string' || !IDENT_RE.test(node.as))) bad(path + '.as', 'must be an identifier (letters, digits, _ or $)')
+          if (node.index !== undefined && (typeof node.index !== 'string' || !IDENT_RE.test(node.index))) bad(path + '.index', 'must be an identifier (letters, digits, _ or $)')
         }
       }
       visit(root, '$', 0)
@@ -311,9 +623,24 @@ window.__ModuleLoader__.load({
           h('div', { style: { width: pct + '%', height: '100%', borderRadius: '5px', background: C.accent } })),
         h('span', { style: { fontVariantNumeric: 'tabular-nums' } }, toText(node.value)))
     }
-    function Slider({ node }) {
+    /**
+     * v0.7 — state of an interactive primitive. A node with a `name` binds its
+     * value into the block scope (so `{{ name }}`, `when` and `Each` can read
+     * it); an unnamed node keeps the per-node cached state as before.
+     */
+    function useNamedOrCachedState(node, fallback) {
       const block = useContext(BlockContext)
-      const [value, setValue] = useCachedState(block, node, num(node.value, 0))
+      const named = useContext(NamedContext)
+      const [cached, setCached] = useCachedState(block, node, fallback)
+      if (typeof node.name === 'string' && named) {
+        const v = named.get(node.name)
+        return [v === undefined ? fallback : v, (x) => named.set(node.name, x)]
+      }
+      return [cached, setCached]
+    }
+
+    function Slider({ node }) {
+      const [value, setValue] = useNamedOrCachedState(node, num(node.value, 0))
       const label = toText(node.label)
       const step = num(node.step, 1) > 0 ? num(node.step, 1) : 1
       return h('label', { style: { ...box, display: 'flex', gap: '10px', alignItems: 'center', fontSize: '13px', cursor: 'pointer' } },
@@ -324,16 +651,14 @@ window.__ModuleLoader__.load({
         h('span', { style: { minWidth: '3em', fontVariantNumeric: 'tabular-nums' }, 'aria-hidden': true }, String(value)))
     }
     function Toggle({ node }) {
-      const block = useContext(BlockContext)
-      const [on, setOn] = useCachedState(block, node, Boolean(node.value))
+      const [on, setOn] = useNamedOrCachedState(node, Boolean(node.value))
       return h('label', { style: { ...box, display: 'flex', gap: '8px', alignItems: 'center', fontSize: '13px', cursor: 'pointer' } },
         h('input', { type: 'checkbox', checked: on, onChange: (e) => setOn(e.target.checked) }),
         toText(node.label))
     }
     function Tabs({ node, render }) {
-      const block = useContext(BlockContext)
       const tabs = (Array.isArray(node.tabs) ? node.tabs : []).filter(isObject)
-      const [i, setI] = useCachedState(block, node, 0)
+      const [i, setI] = useNamedOrCachedState(node, 0)
       const selected = Math.min(i, Math.max(0, tabs.length - 1))
       const cur = tabs[selected]
       const baseId = useId()
@@ -489,10 +814,17 @@ window.__ModuleLoader__.load({
       } catch (e) { return false }
     }
 
+    /**
+     * v0.7 — the state key source of a node: the binding pass stores the
+     * original (pre-interpolation) JSON in `__key`, so a bound node hashes to
+     * exactly the same key an unbound one did before this version.
+     */
+    function nodeKey(node) { return typeof node.__key === 'string' ? node.__key : JSON.stringify(node) }
+
     /** Read/write one primitive's state in the in-memory cache by a stable node hash. */
     function useCachedState(block, node, initial) {
       const sessionId = useContext(SessionContext)
-      const key = block + '|' + hashText(JSON.stringify(node))
+      const key = block + '|' + hashText(nodeKey(node))
       const [value, setValue] = useState(() => {
         const c = cacheGet(key)
         if (c !== undefined) return c
@@ -620,7 +952,7 @@ window.__ModuleLoader__.load({
       const block = useContext(BlockContext)
       const iframeRef = useRef(null)
       const code = toText(node.code)
-      const stateKey = block + '|' + hashText(JSON.stringify(node))
+      const stateKey = block + '|' + hashText(nodeKey(node))
       const [height, setHeight] = useState(Math.min(JS_HEIGHT.max, Math.max(JS_HEIGHT.min, num(node.height, JS_HEIGHT.default))))
       const [error, setError] = useState('')
       const sessionId = useContext(SessionContext)
@@ -654,8 +986,103 @@ window.__ModuleLoader__.load({
         error ? h('div', { role: 'status', style: { fontSize: '12px', color: C.dim, marginTop: '4px' } }, 'intelligent-ui: script error — ' + error) : null)
     }
 
+    /** v0.7 — `Each` is expanded by bindNode before rendering; this is the never-hit fallback. */
+    function Each() { return null }
+
     const TYPES = { Stack, Row, Card, Heading, Text, Callout, Badge, Stat, KeyValue, Table, Bar, Slider, Toggle, Tabs, Button,
-      List, Code, Progress, Accordion, Image, Js }
+      List, Code, Progress, Accordion, Image, Js, Each }
+
+    /* ------------------------------------------------------------------ *
+     *  v0.7 — the binding pass: `when`, `Each`, `{{ expr }}`               *
+     * ------------------------------------------------------------------ */
+
+    /** Merge every `vars` object standing in the tree (parents first, deeper wins). */
+    function collectStaticVars(tree) {
+      const out = {}
+      const walk = (n) => {
+        if (!isObject(n)) return
+        if (isObject(n.vars)) Object.assign(out, n.vars)
+        if (Array.isArray(n.children)) n.children.forEach(walk)
+        if (Array.isArray(n.tabs)) n.tabs.forEach((t) => walk(t && { children: t.children }))
+        if (Array.isArray(n.items)) n.items.forEach((it) => { if (isObject(it) && Array.isArray(it.children)) walk({ children: it.children }) })
+      }
+      walk(tree)
+      return out
+    }
+
+    /** Interpolate every string inside a plain value (arrays / objects). */
+    function bindDeep(v, scope) {
+      if (typeof v === 'string') return interpolate(v, scope)
+      if (Array.isArray(v)) return v.map((x) => bindDeep(x, scope))
+      if (isObject(v)) { const o = {}; for (const k of Object.keys(v)) o[k] = bindDeep(v[k], scope); return o }
+      return v
+    }
+
+    /** Bind one field of a node: skip the structural/expression keys, and Js code. */
+    function bindField(k, v, ownerType, scope) {
+      if (k === 'type' || k === 'when' || k === 'of' || k === 'as' || k === 'index' || k === 'vars') return v
+      if (ownerType === 'Js' && k === 'code') return v
+      return bindDeep(v, scope)
+    }
+
+    /** Bind a list of sibling nodes; an `Each` node expands to zero or more. */
+    function bindNodes(list, scope) {
+      if (!Array.isArray(list)) return list
+      const out = []
+      for (const n of list) for (const b of bindNode(n, scope)) out.push(b)
+      return out
+    }
+
+    /**
+     * Bind one node: apply `when`, expand `Each`, interpolate its strings.
+     * @returns {object[]} zero (when false), one, or many (Each) nodes.
+     */
+    function bindNode(node, scope) {
+      if (!isObject(node)) return [node]
+      if (node.when !== undefined && !exprTruthy(evalExpr(String(node.when), scope))) return []
+      if (node.type === 'Each') {
+        const list = evalExpr(String(node.of), scope)
+        if (!Array.isArray(list)) return []
+        const asName = (typeof node.as === 'string' && node.as) ? node.as : 'item'
+        const idxName = (typeof node.index === 'string' && node.index) ? node.index : 'index'
+        const out = []
+        list.forEach((item, i) => {
+          const inner = Object.assign({}, scope)
+          inner[asName] = item
+          inner[idxName] = i
+          for (const c of (Array.isArray(node.children) ? node.children : [])) for (const b of bindNode(c, inner)) out.push(b)
+        })
+        return out
+      }
+      const out = {}
+      for (const k of Object.keys(node)) {
+        if (k === 'children' && Array.isArray(node.children)) { out.children = bindNodes(node.children, scope); continue }
+        if (k === 'tabs' && Array.isArray(node.tabs)) {
+          out.tabs = node.tabs.map((t) => isObject(t)
+            ? Object.assign({}, t, { label: bindDeep(t.label, scope), children: bindNodes(t.children || [], scope) })
+            : t)
+          continue
+        }
+        if (k === 'items' && node.type === 'Accordion' && Array.isArray(node.items)) {
+          out.items = node.items.map((it) => isObject(it)
+            ? Object.assign({}, it, { title: bindDeep(it.title, scope), children: bindNodes(it.children || [], scope) })
+            : it)
+          continue
+        }
+        out[k] = bindField(k, node[k], node.type, scope)
+      }
+      out.__key = JSON.stringify(node)
+      return [out]
+    }
+
+    /** The named-state context: v0.7 named Slider/Toggle/Tabs bind their value into the scope. */
+    const NamedContext = React.createContext(null)
+
+    /** Read the named values of one block (persisted alongside the rest of block state). */
+    function readNamed(sessionId, block) {
+      const v = readPersisted(sessionId, block + '|$named')
+      return isObject(v) ? v : {}
+    }
 
     /** Render one node (an unknown type shows a small muted placeholder, never a crash). */
     function renderNode(node) {
@@ -696,15 +1123,29 @@ window.__ModuleLoader__.load({
       const title = metaTitle(meta)
       const sessionId = typeof props.sessionId === 'string' ? props.sessionId : ''
       const actionsEnv = useMemo(() => ({ inputActions: props.inputActions, sessionId }), [props.inputActions, sessionId])
+      /* v0.7 — named state + the expression scope, then one binding pass over the tree. */
+      const [named, setNamed] = useState(() => readNamed(sessionId, block))
+      const staticVars = useMemo(() => collectStaticVars(parsed.tree), [parsed])
+      const scope = useMemo(() => Object.assign({}, staticVars, named), [staticVars, named])
+      const bound = useMemo(() => bindNodes([parsed.tree], scope), [parsed, scope])
+      const namedEnv = useMemo(() => ({
+        get: (name) => named[name],
+        set: (name, value) => setNamed((prev) => {
+          const next = Object.assign({}, prev, { [name]: value })
+          writePersisted(sessionId, block + '|$named', next)
+          return next
+        }),
+      }), [named, sessionId, block])
       return h(FenceErrorBoundary, { fallback: children },
         h(SessionContext.Provider, { value: sessionId },
           h(ActionsContext.Provider, { value: actionsEnv },
-            h(BlockContext.Provider, { value: block },
-              h('div', { style: { padding: '8px 0' } },
-                title ? h('div', { style: { fontSize: '12px', color: C.dim, marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' } },
-                  h('span', { style: { fontSize: '10px', letterSpacing: '.04em', textTransform: 'uppercase', border: '0.5px solid ' + C.line2, borderRadius: '4px', padding: '0 4px', color: C.dim } }, 'intelligent-ui'),
-                  h('span', null, title)) : null,
-                renderNode(parsed.tree))))))
+            h(NamedContext.Provider, { value: namedEnv },
+              h(BlockContext.Provider, { value: block },
+                h('div', { style: { padding: '8px 0' } },
+                  title ? h('div', { style: { fontSize: '12px', color: C.dim, marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' } },
+                    h('span', { style: { fontSize: '10px', letterSpacing: '.04em', textTransform: 'uppercase', border: '0.5px solid ' + C.line2, borderRadius: '4px', padding: '0 4px', color: C.dim } }, 'intelligent-ui'),
+                    h('span', null, title)) : null,
+                  bound.length === 1 ? renderNode(bound[0]) : bound.map((n, i) => h(React.Fragment, { key: i }, renderNode(n)))))))))
     }
 
     return {
@@ -718,7 +1159,8 @@ window.__ModuleLoader__.load({
         }, IntelligentUiFence))
       },
       // Exposed for unit tests only; not part of the plugin contract.
-      __test: { parseTree, parsePartialTree, tryClosePrefix, blockIdOf, validateTree, LIMITS, TYPES, metaTitle, stateCache, blockHash, hashText, cacheGet, cacheSet, buildSandboxDocument, escapeScript, validateSavedState, readSessionState, readPersisted, writePersisted, LS_PREFIX, LS_MAX_KEYS, runButtonAction, ActionsContext, setClientRuntime: (v) => { clientRuntime = v } },
+      __test: { parseTree, parsePartialTree, tryClosePrefix, blockIdOf, validateTree, LIMITS, TYPES, metaTitle, stateCache, blockHash, hashText, cacheGet, cacheSet, buildSandboxDocument, escapeScript, validateSavedState, readSessionState, readPersisted, writePersisted, LS_PREFIX, LS_MAX_KEYS, runButtonAction, ActionsContext, setClientRuntime: (v) => { clientRuntime = v },
+        tokenizeExpr, parseExpr, evaluateAst, evalExpr, interpolate, templateProblem, exprProblem, collectStaticVars, bindNodes, bindNode, NamedContext, readNamed, nodeKey },
     }
   },
 })

@@ -55,6 +55,19 @@ const SAMPLES = [
   { type: 'Button', action: { prompt: 'a', copy: 'b' } },
   { type: 'Button', action: { nope: 'x' } },
   { type: 'Text', text: 'x', action: { prompt: 'a' } },
+  { type: 'Stack', vars: { n: 3 }, children: [{ type: 'Text', text: '{{ n }}' }] },
+  { type: 'Stack', vars: 'nope' },
+  { type: 'Text', text: '{{ n + }}' },
+  { type: 'Text', text: 'x', when: 'n > 3' },
+  { type: 'Text', text: 'x', when: 'n >' },
+  { type: 'Slider', name: 'n', value: 3 },
+  { type: 'Text', text: 'x', name: 'n' },
+  { type: 'Slider', name: '1bad' },
+  { type: 'Each', of: 'items', as: 'it', children: [{ type: 'Text', text: '{{ it }}' }] },
+  { type: 'Each', children: [] },
+  { type: 'Each', of: 'items +', children: [] },
+  { type: 'Each', of: 'items', as: '1x', children: [] },
+  { type: 'Js', code: 'const s = "{{ n + }}"' },
 ]
 
 test('host and client validators agree on every sample', () => {

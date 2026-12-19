@@ -51,10 +51,11 @@ React 组件——堆叠布局、数值、表格、条形、标签页、滑块�
 | `KeyValue` | `items: [{k, v}]` |
 | `Table` | `columns: string[]`, `rows: any[][]` |
 | `Bar` | `label?`, `value`, `max?` |
-| `Slider` | `label?`, `value`, `min?`, `max?`, `step?` — 可交互 |
-| `Toggle` | `label`, `value?` — 可交互 |
-| `Tabs` | `tabs: [{label, children}]` — 可交互 |
-| `Button` | `label` — 带本地计数的演示按钮 |
+| `Slider` | `label?`, `value`, `min?`, `max?`, `step?`, `name?` — 可交互 |
+| `Toggle` | `label`, `value?`, `name?` — 可交互 |
+| `Tabs` | `tabs: [{label, children}]`, `name?` — 可交互 |
+| `Button` | `label`, `action?` — 本地计数 / 动作按钮 |
+| `Each` | `of`, `as?`, `index?`, `children` — 对数组每项重复 children |
 | `List` | `items: (string \| {text, tone?})[]`, `ordered?` |
 | `Code` | `text`, `lang?` |
 | `Progress` | `label?`, `value`, `max?` |
@@ -94,6 +95,18 @@ cookie、存储），CSP `default-src 'none'`（无网络）。iframe 里只有�
 下（JSON object，每 session 最多 200 条，超了丢最老的）。存储失败（配额、隐私模式）会被吞掉——
 内存缓存照常工作。这是按浏览器、按会话的，不跨设备同步。
 
+### v0.7 —— 表达式层（`vars`、`{{ expr }}`、`when`、`Each`、`name`）
+
+树现在能「读数据」了：节点上写 `vars: {"n": 3}`，后代就能用 `"text": "共 {{ n }} 份"`
+插值、`"when": "n > 8"` 隐藏节点、`Each {of:"items", as:"it", children:[…]}` 按数组每项
+重复 children。`Slider` / `Toggle` / `Tabs` 带 `name` 时，它的**活值**会绑进作用域
+（number / boolean / index）——拖滑块，文字跟着变。
+
+表达式是一门很小的纯数据求值器：数字、字符串、`true`/`false`/`null`、`a.b` / `a[0]`、
+`+ - * / %`、`== != < <= > >=`、`&& || !`、`cond ? a : b`，以及 `len() join() round()
+floor() ceil() max() min() upper() lower() String() Number()`。没有 `eval`；语法错误在
+validateTree 里报。
+
 ### v0.6 —— Button 动作通道
 
 `Button` 可以带一个 `action` 对象，恰好以下之一：
@@ -123,7 +136,7 @@ plugin_manager action: install_bundle target: /absolute/path/to/dsh-plugin-intel
 ## 开发
 
 ```
-npm test       # node --test — 50 个测试：schema、parity、SSR、host + 工具
+npm test       # node --test — 118 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr
 npm run check  # 语法检查 + 测试
 ```
 

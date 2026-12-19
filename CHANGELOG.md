@@ -3,6 +3,26 @@
 All notable changes to `@swizardlv/dsh-plugin-intelligent-ui`.
 Release notes for each tag are also on GitHub Releases.
 
+## v0.7.0 — 2026-12-19
+
+**Expression layer — make the tree read data.**
+
+- `vars` on any node: a scope every descendant can read.
+- `{{ expr }}` in any string field: interpolation (`"共 {{ n }} 份"`).
+- `when: "<expr>"` on any node: render it only when the expression is truthy.
+- New node `Each {of, as?, index?, children}` — repeat children for each array item.
+- `Slider` / `Toggle` / `Tabs` accept `name: "n"` — their live value is bound into
+  the scope (number / boolean / index), so a slider can drive text, `when` and `Each`.
+- A hand-written expression language: literals, `a.b` / `a[0]`, `+ - * / %`,
+  comparisons, `&& || !`, ternary, and the helpers `len/join/round/floor/ceil/max/min/
+  upper/lower/String/Number`. No eval. Syntax errors are validation problems.
+- `src/expr.js` + inline client copy, parity-tested (`test/expr.test.mjs`).
+- Tests: 118 total (adds `test/expr.test.mjs`, 18 more SSR/validation cases).
+- Design: `docs/superpowers/specs/2026-12-19-intelligent-ui-v0.7-design.md`.
+- Fix: register the `intelligent-ui:format` prompt section with `interpolate: false`,
+  so the literal `{{ expr }}` examples in FORMAT_GUIDE are not treated by DSH as
+  prompt-variable references (which failed with "malformed prompt variable reference").
+
 ## v0.6.0 — 2026-12-19
 
 **Button action channel — a click can do something.**

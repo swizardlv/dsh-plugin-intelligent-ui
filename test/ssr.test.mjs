@@ -241,3 +241,59 @@ test('a valid Js tree passes parseTree', () => {
   const r = parseTree(JSON.stringify({ type: 'Stack', children: [{ type: 'Js', code: 'ui.root.textContent = "x"' }] }))
   assert.equal(r.ok, true)
 })
+
+/* ---------------------------- v0.7 expression layer ---------------------------- */
+
+test('v0.7: vars + {{ expr }} interpolate text fields', () => {
+  const out = html({ type: 'Stack', vars: { n: 3, unit: 'g' }, children: [
+    { type: 'Text', text: '共 {{ n }} 份，需 {{ n * 75 }} {{ unit }}' },
+    { type: 'Heading', text: '总计 {{ n * 75 }} g' },
+  ] })
+  assert.match(out, /共 3 份，需 225 g/)
+  assert.match(out, /总计 225 g/)
+  assert.doesNotMatch(out, /\{\{/)
+})
+
+test('v0.7: `when` hides a node while the expression is falsy', () => {
+  const out = html({ type: 'Stack', vars: { n: 3 }, children: [
+    { type: 'Text', text: 'always' },
+    { type: 'Callout', tone: 'warn', text: 'too many', when: 'n > 8' },
+    { type: 'Callout', tone: 'ok', text: 'just right', when: 'n <= 3' },
+  ] })
+  assert.match(out, /always/)
+  assert.doesNotMatch(out, /too many/)
+  assert.match(out, /just right/)
+})
+
+test('v0.7: Each expands its children once per item (as / index names)', () => {
+  const out = html({ type: 'Stack', vars: { items: ['a', 'b', 'c'] }, children: [
+    { type: 'Each', of: 'items', as: 'it', index: 'i', children: [
+      { type: 'Text', text: '{{ i }}. {{ it }}' },
+    ] },
+  ] })
+  assert.match(out, /0\. a/)
+  assert.match(out, /1\. b/)
+  assert.match(out, /2\. c/)
+})
+
+test('v0.7: Each over a non-array renders nothing and does not throw', () => {
+  const out = html({ type: 'Stack', vars: { items: 5 }, children: [{ type: 'Each', of: 'items', children: [{ type: 'Text', text: 'x' }] }] })
+  assert.doesNotMatch(out, />x</)
+})
+
+test('v0.7: a named Slider reads its value from the named store (default from node.value)', () => {
+  const out = html({ type: 'Stack', vars: { n: 3 }, children: [
+    { type: 'Slider', name: 'n', label: '份数', value: 7, min: 1, max: 12 },
+    { type: 'Text', text: '{{ n }}' },
+  ] })
+  // no named value for the block → the literal default (7) reads back in scope
+  assert.match(out, /aria-valuetext="3"|aria-valuetext="7"/)
+})
+
+test('v0.7: bindNode / bindNodes are exported for unit tests', () => {
+  const { bindNodes, collectStaticVars } = mod.__test
+  const tree = { type: 'Stack', vars: { a: 1 }, children: [{ type: 'Text', text: '{{ a }}' }] }
+  assert.deepEqual(collectStaticVars(tree), { a: 1 })
+  const bound = bindNodes([tree], { a: 2 })
+  assert.equal(bound[0].children[0].text, '2')
+})

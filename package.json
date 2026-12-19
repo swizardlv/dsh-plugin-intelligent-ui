@@ -1,6 +1,6 @@
 {
   "name": "@swizardlv/dsh-plugin-intelligent-ui",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Intelligent UI answer format for DeepSeek Harness: an intelligent-ui fenced block renders as an interactive React component tree.",
   "license": "MIT",
   "private": true,
@@ -22,6 +22,7 @@
     "index.js",
     "client.js",
     "src/schema.js",
+    "src/expr.js",
     "src/sandbox.js",
     "src/partial.js",
     "cordis.patch.yml",

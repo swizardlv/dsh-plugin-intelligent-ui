@@ -19,6 +19,7 @@ test('apply registers one system-prompt section and one tool', () => {
   assert.equal(sections.length, 1)
   assert.equal(sections[0].name, 'intelligent-ui:format')
   assert.equal(sections[0].order, 4000)
+  assert.equal(sections[0].interpolate, false)
   assert.equal(sections[0].text, FORMAT_GUIDE)
   assert.equal(tools.length, 1)
   assert.equal(tools[0].name, CHECK_TOOL)

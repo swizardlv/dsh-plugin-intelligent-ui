@@ -7,6 +7,8 @@
  * relative modules). `test/parity.test.mjs` keeps the two in step.
  */
 
+import { parseExpr } from './expr.js'
+
 /** Limits keep a malformed or hostile block from locking up the chat. */
 export const LIMITS = { maxCodeBytes: 32 * 1024, maxDepth: 24, maxNodes: 300 }
 
@@ -17,7 +19,32 @@ export const TYPES = [
   'Stack', 'Row', 'Card', 'Heading', 'Text', 'Callout', 'Badge', 'Stat', 'KeyValue',
   'Table', 'Bar', 'Slider', 'Toggle', 'Tabs', 'Button',
   'List', 'Code', 'Progress', 'Accordion', 'Image', 'Js',
+  'Each',
 ]
+
+/** A name an expression can bind: letters, digits, _ and $; not a leading digit. */
+export const IDENT_RE = /^[A-Za-z_$][A-Za-z0-9_$]*$/
+
+/** A node type that may carry a `name` (bind its interaction value into the scope). */
+export const NAMED_TYPES = ['Slider', 'Toggle', 'Tabs']
+
+/** Report an expression that does not parse; '' when it is fine (or absent). */
+export function exprProblem(v) {
+  if (typeof v !== 'string' || v.trim() === '') return 'must be a non-empty expression string'
+  try { parseExpr(v); return '' } catch (e) { return 'invalid expression: ' + String((e && e.message) || e) }
+}
+
+/** True when any string value in the tree has a `{{…}}` placeholder with a bad expression. */
+export function templateProblem(text) {
+  if (typeof text !== 'string') return ''
+  const re = /\{\{([\s\S]*?)\}\}/g
+  let m
+  while ((m = re.exec(text)) !== null) {
+    const p = exprProblem(m[1])
+    if (p) return p
+  }
+  return ''
+}
 
 /** A plain object, not null and not an array. */
 export function isObject(v) {
@@ -37,6 +64,12 @@ export function validateTree(root) {
   const problems = []
   let count = 0
   const bad = (path, why) => { if (problems.length < 20) problems.push(path + ': ' + why) }
+  /** v0.7: report a bad `{{ expression }}` in a plain string / nested string value. */
+  const scanTemplate = (v, p) => {
+    if (typeof v === 'string') { if (v.includes('{{')) { const pr = templateProblem(v); if (pr) bad(p, pr) } return }
+    if (Array.isArray(v)) { v.forEach((x, i) => scanTemplate(x, p + '[' + i + ']')); return }
+    if (isObject(v) && typeof v.type !== 'string') { for (const k of Object.keys(v)) scanTemplate(v[k], p + '.' + k) }
+  }
   const visit = (node, path, depth) => {
     if (depth > LIMITS.maxDepth) { bad(path, 'depth exceeds ' + LIMITS.maxDepth); return }
     count += 1
@@ -51,12 +84,21 @@ export function validateTree(root) {
     if (node.text !== undefined && !isText(node.text)) bad(path + '.text', 'must be a string or number')
     if (node.title !== undefined && !isText(node.title)) bad(path + '.title', 'must be a string or number')
     if (node.label !== undefined && !isText(node.label)) bad(path + '.label', 'must be a string or number')
+    if (node.type !== 'Js') {
+      // v0.7: `{{ expression }}` in any string field (except the expression fields themselves)
+      for (const k of Object.keys(node)) {
+        if (k === 'type' || k === 'when' || k === 'of' || k === 'as' || k === 'index') continue
+        if (k === 'children' || k === 'tabs' || k === 'items' || k === 'vars') continue
+        scanTemplate(node[k], path + '.' + k)
+      }
+    }
     if (node.type === 'Tabs') {
       if (!Array.isArray(node.tabs)) { bad(path + '.tabs', 'must be an array'); return }
       node.tabs.forEach((t, i) => {
         const tp = path + '.tabs[' + i + ']'
         if (!isObject(t)) { bad(tp, 'tab must be an object'); return }
         if (!isText(t.label)) bad(tp + '.label', 'must be a string or number')
+        else if (node.type !== 'Js') scanTemplate(t.label, tp + '.label')
         if (!Array.isArray(t.children)) bad(tp + '.children', 'must be an array')
         else t.children.forEach((c, j) => visit(c, tp + '.children[' + j + ']', depth + 1))
       })
@@ -67,6 +109,7 @@ export function validateTree(root) {
         const ip = path + '.items[' + i + ']'
         if (!isObject(it)) { bad(ip, 'item must be an object'); return }
         if (!isText(it.title)) bad(ip + '.title', 'must be a string or number')
+        else scanTemplate(it.title, ip + '.title')
         if (!Array.isArray(it.children)) bad(ip + '.children', 'must be an array')
         else it.children.forEach((c, j) => visit(c, ip + '.children[' + j + ']', depth + 1))
       })
@@ -74,8 +117,9 @@ export function validateTree(root) {
     if (node.type === 'List') {
       if (!Array.isArray(node.items)) { bad(path + '.items', 'must be an array'); return }
       node.items.forEach((it, i) => {
-        if (isObject(it)) { if (!isText(it.text)) bad(path + '.items[' + i + '].text', 'must be a string or number') }
+        if (isObject(it)) { if (!isText(it.text)) bad(path + '.items[' + i + '].text', 'must be a string or number'); else scanTemplate(it.text, path + '.items[' + i + '].text') }
         else if (!isText(it)) bad(path + '.items[' + i + ']', 'must be a string or an object')
+        else scanTemplate(it, path + '.items[' + i + ']')
       })
     }
     if (node.type === 'Image') {
@@ -98,6 +142,22 @@ export function validateTree(root) {
       const v = node.action[known[0]]
       if (typeof v !== 'string' || v.trim() === '') bad(path + '.action.' + known[0], 'must be a non-empty string')
       else if (v.length > 2000) bad(path + '.action.' + known[0], 'must be under 2000 characters')
+    }
+    /* ---------------------------- v0.7 expression layer ---------------------------- */
+    if (node.when !== undefined) {
+      const p = exprProblem(node.when)
+      if (p) bad(path + '.when', p)
+    }
+    if (node.name !== undefined) {
+      if (!NAMED_TYPES.includes(node.type)) bad(path + '.name', 'only a Slider, Toggle or Tabs node may carry a name')
+      else if (typeof node.name !== 'string' || !IDENT_RE.test(node.name)) bad(path + '.name', 'must be an identifier (letters, digits, _ or $)')
+    }
+    if (node.vars !== undefined && !isObject(node.vars)) bad(path + '.vars', 'must be an object')
+    if (node.type === 'Each') {
+      if (node.of === undefined) bad(path + '.of', 'must be a non-empty expression string')
+      else { const p = exprProblem(node.of); if (p) bad(path + '.of', p) }
+      if (node.as !== undefined && (typeof node.as !== 'string' || !IDENT_RE.test(node.as))) bad(path + '.as', 'must be an identifier (letters, digits, _ or $)')
+      if (node.index !== undefined && (typeof node.index !== 'string' || !IDENT_RE.test(node.index))) bad(path + '.index', 'must be an identifier (letters, digits, _ or $)')
     }
   }
   visit(root, '$', 0)

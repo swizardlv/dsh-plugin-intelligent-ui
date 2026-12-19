@@ -49,9 +49,10 @@ The root is one node object with a \`type\` field. Layout nodes carry
 - Code {text, lang?}: monospace block
 - Accordion {items: [{title, children}]}: collapsible sections
 - Image {src, alt?, width?}: an http(s):// or data:image/ URL
-- Slider {label?, value, min?, max?, step?}: interactive
-- Toggle {label, value?}: interactive checkbox
-- Tabs {tabs: [{label, children}]}: interactive tab strip
+- Slider {label?, value, min?, max?, step?, name?}: interactive
+- Toggle {label, value?, name?}: interactive checkbox
+- Tabs {tabs: [{label, children}], name?}: interactive tab strip
+- Each {of, as?, index?, children}: repeat children for each item of an array (see Expressions)
 - Button {label, action?}: without action, a demo button with a local counter.
   With an action, a click runs one of three allowed actions (exactly one key):
   {prompt: "..."} sends that text as a new user message (a follow-up turn);
@@ -66,6 +67,18 @@ The root is one node object with a \`type\` field. Layout nodes carry
 
 Optional: put a title in the fence info string — \`\`\`intelligent-ui title="My chart" —
 to add a small caption above the block.
+
+Expressions (v0.7). Any node may carry \`when: "<expr>"\` — the node is rendered only
+when the expression is truthy. Any string field may embed \`{{ expr }}\`. The root (or
+any node) may carry \`vars: {name: value}\` — a scope all descendants can read. A
+Slider / Toggle / Tabs may carry \`name: "n"\` to bind its live value into that scope
+(Slider → number, Toggle → boolean, Tabs → index). \`Each {of: "<expr>", as?, index?,
+children}\` repeats its children for each item of an array. Expressions are a tiny
+data-only language: numbers, strings, true/false/null, a.b / a[0], + - * / %, == !=
+< <= > >=, && || !, cond ? a : b, and the helpers len(), join(), round(), floor(),
+ceil(), max(), min(), upper(), lower(). No eval, no calls other than those helpers.
+Example:
+{"type":"Stack","vars":{"n":3},"children":[{"type":"Slider","name":"n","label":"Servings","min":1,"max":12,"value":3},{"type":"Text","text":"Flour: {{ n * 75 }} g"},{"type":"Callout","tone":"warn","text":"A big batch.","when":"n > 8"}]}
 
 Rules: the JSON must parse exactly as written (double quotes, no trailing
 commas). Keep the block small — under 300 nodes and 32 KiB. Apart from a Js
@@ -166,6 +179,9 @@ export function apply(ctx) {
   ctx.effect(() => ctx.systemPrompt.section({
     name: 'intelligent-ui:format',
     order: 4000,
+    // FORMAT_GUIDE contains literal `{{ expr }}` examples for the model; without
+    // this DSH's prompt-variable interpolation rejects them as malformed refs.
+    interpolate: false,
     text: FORMAT_GUIDE,
   }), 'intelligent-ui: prompt section')
   ctx.effect(() => ctx.tools.register(checkToolDefinition()), 'intelligent-ui: check tool')

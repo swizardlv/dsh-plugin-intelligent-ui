@@ -62,10 +62,11 @@ It is not affiliated with OpenAI.
 | `KeyValue` | `items: [{k, v}]` |
 | `Table` | `columns: string[]`, `rows: any[][]` |
 | `Bar` | `label?`, `value`, `max?` |
-| `Slider` | `label?`, `value`, `min?`, `max?`, `step?` — interactive |
-| `Toggle` | `label`, `value?` — interactive |
-| `Tabs` | `tabs: [{label, children}]` — interactive |
-| `Button` | `label` — demo button with a local counter |
+| `Slider` | `label?`, `value`, `min?`, `max?`, `step?`, `name?` — interactive |
+| `Toggle` | `label`, `value?`, `name?` — interactive |
+| `Tabs` | `tabs: [{label, children}]`, `name?` — interactive |
+| `Button` | `label`, `action?` — demo button with a local counter |
+| `Each` | `of`, `as?`, `index?`, `children` — repeat children for each array item |
 | `List` | `items: (string \| {text, tone?})[]`, `ordered?` |
 | `Code` | `text`, `lang?` |
 | `Progress` | `label?`, `value`, `max?` |
@@ -112,6 +113,19 @@ value. Stored under `dsh-intelligent-ui:v1:<sessionId>` (JSON object, at most
 mode) are swallowed — the in-memory cache still works. This is per-browser
 and per-session; it is not synced between devices.
 
+### v0.7 — expression layer (`vars`, `{{ expr }}`, `when`, `Each`, `name`)
+
+The tree can now read data. Add `vars: {"n": 3}` to a node (usually the root) and any
+descendant can use it: `"text": "共 {{ n }} 份"` interpolates, `"when": "n > 8"` hides
+a node, and `Each {of: "items", as: "it", children: [...]}` repeats its children per
+item. A `Slider` / `Toggle` / `Tabs` with a `name` binds its **live** value into the
+scope (number / boolean / index) — drag the slider and the text changes.
+
+The expression language is a small data-only evaluator: numbers, strings, `true` /
+`false` / `null`, `a.b` / `a[0]`, `+ - * / %`, `== != < <= > >=`, `&& || !`,
+`cond ? a : b`, and the helpers `len() join() round() floor() ceil() max() min()
+upper() lower() String() Number()`. No `eval`; a syntax error is a validation problem.
+
 ### v0.6 — Button actions
 
 A `Button` can carry an `action` object — exactly one of:
@@ -146,7 +160,7 @@ Requires DSH `^0.3.0-rc.3` (`dsh.engines.dsh`).
 ## Development
 
 ```
-npm test     # node --test — 100 tests: schema, parity, SSR, host + tool, storage, partial, action
+npm test     # node --test — 118 tests: schema, parity, SSR, host + tool, storage, partial, action, expr
 npm run check  # syntax check + tests
 ```
 
