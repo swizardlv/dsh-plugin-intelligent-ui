@@ -50,12 +50,23 @@ export function tryClosePrefix(prefix) {
  * @param {string} text
  * @returns {{ok:true, tree:object} | {ok:false, reason:string}}
  */
+/**
+ * v0.10 — streaming failure memo. When a prefix was scanned and every candidate
+ * cut failed, the next chunk (the same text plus more) would try the same
+ * candidates again — up to 400 JSON.parse + validateTree per chunk for an
+ * invalid block. Remember how many cuts that failed prefix had; a later call
+ * whose text starts with it only tries the new cuts (index >= cutsCount) —
+ * the old candidate texts are identical and already failed.
+ */
+let lastFail = null
+
 export function parsePartialTree(text) {
   if (typeof text !== 'string' || text.trim() === '') return { ok: false, reason: 'empty' }
   // A complete document first.
   try {
     const v = JSON.parse(text)
     if (v !== null && typeof v === 'object' && !Array.isArray(v) && typeof v.type === 'string' && validateTree(v).length === 0) {
+      lastFail = null
       return { ok: true, tree: v }
     }
   } catch (e) { /* fall through to the repair */ }
@@ -80,7 +91,12 @@ export function parsePartialTree(text) {
 
   // From the latest cut backwards (bounded lookback), try to close and parse.
   const from = Math.max(0, cuts.length - 400)
-  for (let k = cuts.length - 1; k >= from; k--) {
+  /* v0.10 — if the previous chunk was this same text plus some more, its cuts
+   * are a prefix of ours and all of them already failed; only the new cuts
+   * (index >= the previous cut count) can give a different answer. */
+  const memo = (lastFail && text.length > lastFail.text.length && text.startsWith(lastFail.text)) ? lastFail : null
+  const freshFrom = memo ? Math.max(from, memo.cutsCount) : from
+  for (let k = cuts.length - 1; k >= freshFrom; k--) {
     const { cut, stack: st } = cuts[k]
     if (text.length - cut > LOOKBACK) break
     let s = text.slice(0, cut).replace(/[\s,]+$/, '')
@@ -89,13 +105,16 @@ export function parsePartialTree(text) {
     try { v = JSON.parse(s) } catch (e) { continue }
     if (v === null || typeof v !== 'object' || Array.isArray(v) || typeof v.type !== 'string') continue
     if (validateTree(v).length !== 0) continue
+    lastFail = null
     return { ok: true, tree: v }
   }
 
   // Last resort: close at the very end of the text.
   const v = tryClosePrefix(text)
   if (v !== null && typeof v === 'object' && !Array.isArray(v) && typeof v.type === 'string' && validateTree(v).length === 0) {
+    lastFail = null
     return { ok: true, tree: v }
   }
+  lastFail = { text, cutsCount: cuts.length }
   return { ok: false, reason: 'not yet a complete tree' }
 }

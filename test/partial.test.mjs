@@ -111,3 +111,41 @@ test('state key (block | node hash) is the same from a streamed prefix to the fi
   const final = blockIdOf(FULL) + '|' + nodeHash
   assert.equal(streamed, final)
 })
+
+/* ------------------------- v0.10 — streaming failure memo ------------------------- */
+
+test('v0.10: a failed prefix remembers its cut count (memo), a later chunk skips the old cuts', () => {
+  const T = mod.__test
+  T.resetPartialFail()
+  const bad = JSON.stringify({ type: 'Stack', children: [
+    { type: 'Callout', tone: 'purple', text: 'bad' },
+    ...Array.from({ length: 300 }, (_, i) => ({ type: 'Text', text: 'row ' + i + ' ' + 'x'.repeat(60) })),
+  ] })
+  const a = T.parsePartialTree(bad.slice(0, 8000))
+  const memo = T.getPartialFail()
+  assert.ok(memo, 'a failed parse stores the memo')
+  assert.equal(memo.text, bad.slice(0, 8000))
+  assert.ok(memo.cutsCount > 0)
+
+  // next chunk = same text + more: the memo is a prefix of it
+  const b = T.parsePartialTree(bad.slice(0, 12000))
+  assert.equal(b.ok, false)
+  const memo2 = T.getPartialFail()
+  assert.equal(memo2.text, bad.slice(0, 12000))
+  assert.ok(memo2.cutsCount >= memo.cutsCount)
+  T.resetPartialFail()
+})
+
+test('v0.10: the memo does not change the answer — every prefix still agrees with the pure parser', () => {
+  const bad = JSON.stringify({ type: 'Stack', children: [
+    { type: 'Callout', tone: 'purple', text: 'bad' },
+    ...Array.from({ length: 60 }, (_, i) => ({ type: 'Text', text: 'row ' + i })),
+  ] })
+  mod.__test.resetPartialFail()
+  const results = []
+  for (let i = 100; i <= bad.length; i += 100) results.push(JSON.stringify(mod.__test.parsePartialTree(bad.slice(0, i))))
+  mod.__test.resetPartialFail()
+  for (let i = 100, k = 0; i <= bad.length; i += 100, k++) {
+    assert.equal(JSON.stringify(parsePartialTree(bad.slice(0, i))), results[k], 'prefix ' + i)
+  }
+})

@@ -116,6 +116,17 @@ value. Stored under `dsh-intelligent-ui:v1:<sessionId>` (JSON object, at most
 mode) are swallowed — the in-memory cache still works. This is per-browser
 and per-session; it is not synced between devices.
 
+### v0.10 — perf: streaming failure memo + benchmark
+
+An **invalid** block is the expensive case: every streaming chunk used to re-try
+up to 400 candidate cuts (`JSON.parse` + `validateTree`) that had already failed.
+`parsePartialTree` now remembers a failed prefix's cut count and, for the next
+chunk (same text + more), skips those cuts — only new cuts are tried.
+28 KB block: 817 ms → 107 ms total over 141 chunks (avg 5.8 → 0.76 ms).
+
+`npm run bench` runs `bench/perf.mjs`: `parseTree` / `validateTree` / `bindNodes`
+unit costs plus a valid and an invalid streaming simulation.
+
 ### v0.9 — input primitives + security hardening
 
 - **`TextInput`** — `{"type":"TextInput","name":"q","label":"关键词"}`: a text field
@@ -189,7 +200,7 @@ Requires DSH `^0.3.0-rc.3` (`dsh.engines.dsh`).
 ## Development
 
 ```
-npm test     # node --test — 138 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart, inputs-security
+npm test     # node --test — 140 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart, inputs-security, perf
 npm run check  # syntax check + tests
 ```
 

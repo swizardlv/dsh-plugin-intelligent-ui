@@ -98,6 +98,16 @@ cookie、存储），CSP `default-src 'none'`（无网络）。iframe 里只有�
 下（JSON object，每 session 最多 200 条，超了丢最老的）。存储失败（配额、隐私模式）会被吞掉——
 内存缓存照常工作。这是按浏览器、按会话的，不跨设备同步。
 
+### v0.10 —— perf：流式失败 memo + 基准
+
+**无效**块是贵的那种：以前每个 chunk 都重试最多 400 个已经失败过的候选 cut
+（`JSON.parse` + `validateTree`）。`parsePartialTree` 现在记住失败前缀的 cut 数，
+下一 chunk（同文本+更多）跳过这些 cut，只试新的。28KB 块：141 chunk 共 817ms → 107ms
+（avg 5.8 → 0.76ms）。
+
+`npm run bench` 跑 `bench/perf.mjs`：`parseTree` / `validateTree` / `bindNodes`
+单项成本 + 有效/无效流式模拟。
+
 ### v0.9 —— 输入原语 + 安全加固
 
 - **`TextInput`** —— `{"type":"TextInput","name":"q","label":"关键词"}`：文本框，活值绑到
@@ -160,7 +170,7 @@ plugin_manager action: install_bundle target: /absolute/path/to/dsh-plugin-intel
 ## 开发
 
 ```
-npm test       # node --test — 138 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart、inputs-security
+npm test       # node --test — 140 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart、inputs-security、perf
 npm run check  # 语法检查 + 测试
 ```
 

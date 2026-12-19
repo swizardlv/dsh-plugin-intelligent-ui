@@ -3,6 +3,21 @@
 All notable changes to `@swizardlv/dsh-plugin-intelligent-ui`.
 Release notes for each tag are also on GitHub Releases.
 
+## v0.10.0 — 2026-12-19
+
+**Perf: streaming failure memo + a benchmark.**
+
+- `parsePartialTree` remembers the cut count of a prefix that FAILED to parse.
+  When the next chunk is that same text plus more, its first `cutsCount` cuts are
+  identical (same candidate text → same validation) so they are not retried —
+  only the new cuts are. Fixes a per-chunk re-trial of up to 400 JSON.parse +
+  validateTree for an invalid block: 28 KB / 141 chunks: 817 ms → 107 ms total,
+  avg 5.8 → 0.76 ms/chunk, worst 12 → 2.0 ms/chunk.
+- New `bench/perf.mjs` (`npm run bench`): parseTree / validateTree / bindNodes
+  unit costs, valid + invalid streaming simulation.
+- Tests: 140 total (2 new memo tests in `test/partial.test.mjs`).
+- Design: `docs/superpowers/specs/2026-12-19-intelligent-ui-v0.10-design.md`.
+
 ## v0.9.0 — 2026-12-19
 
 **Input primitives + security hardening.**

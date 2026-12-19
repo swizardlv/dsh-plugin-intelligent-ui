@@ -509,12 +509,19 @@ window.__ModuleLoader__.load({
       try { return JSON.parse(s) } catch (e) { return undefined }
     }
 
+    /**
+     * v0.10 — streaming failure memo (same as src/partial.js): remember how many
+     * cuts a failed prefix had. The next chunk (that text + more) only tries the
+     * new cuts — the old candidate texts are identical and already failed.
+     */
+    let lastPartialFail = null
+
     /** Turn a streamed, cut-off JSON text into a renderable tree (inline copy of src/partial.js). */
     function parsePartialTree(text) {
       if (typeof text !== 'string' || text.trim() === '') return { ok: false, reason: 'empty' }
       try {
         const v = JSON.parse(text)
-        if (isObject(v) && typeof v.type === 'string' && validateTree(v).length === 0) return { ok: true, tree: v }
+        if (isObject(v) && typeof v.type === 'string' && validateTree(v).length === 0) { lastPartialFail = null; return { ok: true, tree: v } }
       } catch (e) { /* fall through to the repair */ }
 
       const cuts = []
@@ -534,7 +541,13 @@ window.__ModuleLoader__.load({
       }
 
       const from = Math.max(0, cuts.length - 400)
-      for (let k = cuts.length - 1; k >= from; k--) {
+      /* v0.10 — if the previous chunk was this same text plus some more, its cuts
+       * are a prefix of ours and all of them already failed; only the new cuts
+       * (index >= the previous cut count) can give a different answer. */
+      const memo = (lastPartialFail && text.length > lastPartialFail.text.length && text.startsWith(lastPartialFail.text))
+        ? lastPartialFail : null
+      const freshFrom = memo ? Math.max(from, memo.cutsCount) : from
+      for (let k = cuts.length - 1; k >= freshFrom; k--) {
         const { cut, stack: st } = cuts[k]
         if (text.length - cut > PARTIAL_LOOKBACK) break
         let s = text.slice(0, cut).replace(/[\s,]+$/, '')
@@ -543,11 +556,13 @@ window.__ModuleLoader__.load({
         try { v = JSON.parse(s) } catch (e) { continue }
         if (!isObject(v) || typeof v.type !== 'string') continue
         if (validateTree(v).length !== 0) continue
+        lastPartialFail = null
         return { ok: true, tree: v }
       }
 
       const v = tryClosePrefix(text)
-      if (isObject(v) && typeof v.type === 'string' && validateTree(v).length === 0) return { ok: true, tree: v }
+      if (isObject(v) && typeof v.type === 'string' && validateTree(v).length === 0) { lastPartialFail = null; return { ok: true, tree: v } }
+      lastPartialFail = { text, cutsCount: cuts.length }
       return { ok: false, reason: 'not yet a complete tree' }
     }
 
@@ -1323,7 +1338,7 @@ window.__ModuleLoader__.load({
       // Exposed for unit tests only; not part of the plugin contract.
       __test: { parseTree, parsePartialTree, tryClosePrefix, blockIdOf, validateTree, LIMITS, TYPES, metaTitle, stateCache, blockHash, hashText, cacheGet, cacheSet, buildSandboxDocument, escapeScript, validateSavedState, readSessionState, readPersisted, writePersisted, LS_PREFIX, LS_MAX_KEYS, runButtonAction, ActionsContext, setClientRuntime: (v) => { clientRuntime = v },
         tokenizeExpr, parseExpr, evaluateAst, evalExpr, interpolate, templateProblem, exprProblem, collectStaticVars, bindNodes, bindNode, NamedContext, readNamed, nodeKey,
-        prefetchImages, prefetchedImages },
+        prefetchImages, prefetchedImages, getPartialFail: () => lastPartialFail, resetPartialFail: () => { lastPartialFail = null } },
     }
   },
 })
