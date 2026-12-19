@@ -3,6 +3,21 @@
 All notable changes to `@swizardlv/dsh-plugin-intelligent-ui`.
 Release notes for each tag are also on GitHub Releases.
 
+## v0.14.0 — 2026-12-19
+
+**A bigger expression helper set — arrays, strings, and string lambdas.**
+
+- Array / object / string helpers: `sum() avg() first() last() slice() reverse() sort()
+  distinct() includes() indexOf() concat() range() keys() values() split() replace()
+  startsWith() endsWith() trim()`.
+- String-lambda helpers: `filter(items, "x => x.price > 10")`, `map(items, "x => x.name")`,
+  `find()`, `some()`, `every()`, `sortBy(items, "x => x.price", "desc")`; an arrow-less
+  string uses `it` as the item (`filter(items, "it > 4")`).
+- `range(n)` / `range(a, b)` generate lists for `Each`.
+- `src/expr.js` + client inline copy (parity); FORMAT_GUIDE and READMEs updated.
+- Tests: 183 total (adds `test/expr2.test.mjs`).
+- Design: `docs/superpowers/specs/2026-12-19-intelligent-ui-v0.14-design.md`.
+
 ## v0.13.0 — 2026-12-19
 
 **Cross-primitive state sharing (the Js bridge) + Button declarative `set`.**

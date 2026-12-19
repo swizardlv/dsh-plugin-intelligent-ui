@@ -82,7 +82,7 @@ plugin_manager action: install_bundle target: /absolute/path/to/dsh-plugin-intel
 ## 开发
 
 ```
-npm test       # node --test — 175 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart、inputs-security、perf、compile、design、bridge
+npm test       # node --test — 183 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart、inputs-security、perf、compile、design、bridge、expr2
 npm run check  # 语法检查 + 测试
 ```
 
@@ -93,6 +93,16 @@ MIT —— 见 [LICENSE](LICENSE)。
 ## 版本历史
 
 版本历史（最新的在前）。每个版本的详细说明见 [CHANGELOG](CHANGELOG.md)。
+
+### v0.14 —— 更全的表达式 helper
+
+- 数组 / 对象 / 字符串：`sum() avg() first() last() slice() reverse() sort() distinct()
+  includes() indexOf() concat() range() keys() values() split() replace() startsWith()
+  endsWith() trim()`。
+- 字符串 lambda：`filter(items, "x => x.price > 10")`、`map(items, "x => x.name")`、
+  `find()`、`some()`、`every()`、`sortBy(items, "x => x.price", "desc")` —— 不写箭头时
+  item 叫 `it`（`filter(items, "it > 4")`）。
+- `range(n)` / `range(a, b)` 给 `Each` 生成列表。
 
 ### v0.13 —— Js ↔ named scope 桥 + Button `set`
 
@@ -166,9 +176,13 @@ Host 现在会把每个已结算 `assistant/message` 里的 ```intelligent-ui �
 （number / boolean / index）——拖滑块，文字跟着变。
 
 表达式是一门很小的纯数据求值器：数字、字符串、`true`/`false`/`null`、`a.b` / `a[0]`、
-`+ - * / %`、`== != < <= > >=`、`&& || !`、`cond ? a : b`，以及 `len() join() round()
-floor() ceil() max() min() upper() lower() String() Number()`。没有 `eval`；语法错误在
-validateTree 里报。
+`+ - * / %`、`== != < <= > >=`、`&& || !`、`cond ? a : b`，以及 `len() round() floor() ceil()
+max() min() upper() lower() join() sum() avg() first() last() slice() reverse() sort()
+distinct() includes() indexOf() concat() range() keys() values() split() replace()
+startsWith() endsWith() trim() String() Number()`。字符串 lambda helper：
+`filter(items, "x => x.price > 10")`、`map(items, "x => x.name")`、`find()`、`some()`、
+`every()`、`sortBy(items, "x => x.price", "desc")`（不写箭头时 item 叫 `it`）。
+没有 `eval`；语法错误在 validateTree 里报。
 
 ### v0.6 —— Button 动作通道
 

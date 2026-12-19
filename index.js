@@ -91,8 +91,13 @@ Slider / Toggle / Tabs / TextInput / Select may carry \`name: "n"\` to bind its 
 (Slider → number, Toggle → boolean, Tabs → index). \`Each {of: "<expr>", as?, index?,
 children}\` repeats its children for each item of an array. Expressions are a tiny
 data-only language: numbers, strings, true/false/null, a.b / a[0], + - * / %, == !=
-< <= > >=, && || !, cond ? a : b, and the helpers len(), join(), round(), floor(),
-ceil(), max(), min(), upper(), lower(). No eval, no calls other than those helpers.
+< <= > >=, && || !, cond ? a : b, and helpers: len(), round(), floor(), ceil(), max(), min(),
+upper(), lower(), join(), sum(), avg(), first(), last(), slice(a,i,j), reverse(), sort(),
+distinct(), includes(), indexOf(), concat(), range(n) / range(a,b), keys(), values(),
+split(s,sep), replace(s,a,b), startsWith(), endsWith(), trim(); and the string-lambda
+helpers filter(items, "x => x.price > 10"), map(items, "x => x.name"), find(), some(),
+every(), sortBy(items, "x => x.price", "desc"). A lambda string may also omit the arrow —
+then the item is \`it\` (e.g. filter(items, "it > 4")). No eval, no calls other than those.
 Example:
 {"type":"Stack","vars":{"n":3},"children":[{"type":"Slider","name":"n","label":"Servings","min":1,"max":12,"value":3},{"type":"Text","text":"Flour: {{ n * 75 }} g"},{"type":"Callout","tone":"warn","text":"A big batch.","when":"n > 8"}]}
 

@@ -94,7 +94,7 @@ Requires DSH `^0.3.0-rc.3` (`dsh.engines.dsh`).
 ## Development
 
 ```
-npm test     # node --test — 175 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart, inputs-security, perf, compile, design, bridge
+npm test     # node --test — 183 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart, inputs-security, perf, compile, design, bridge, expr2
 npm run check  # syntax check + tests
 ```
 
@@ -105,6 +105,16 @@ MIT — see [LICENSE](LICENSE).
 ## Release notes
 
 Version history, newest first. Each version has a detail section in the [CHANGELOG](CHANGELOG.md).
+
+### v0.14 — bigger expression helper set
+
+- Array / object / string helpers: `sum() avg() first() last() slice() reverse() sort()
+  distinct() includes() indexOf() concat() range() keys() values() split() replace()
+  startsWith() endsWith() trim()`.
+- String-lambda helpers: `filter(items, "x => x.price > 10")`, `map(items, "x => x.name")`,
+  `find()`, `some()`, `every()`, `sortBy(items, "x => x.price", "desc")` — an arrow-less
+  string uses `it` as the item (`filter(items, "it > 4")`).
+- `range(n)` / `range(a, b)` generate lists for `Each`.
 
 ### v0.13 — Js ↔ named scope bridge + Button `set`
 
@@ -189,8 +199,12 @@ scope (number / boolean / index) — drag the slider and the text changes.
 
 The expression language is a small data-only evaluator: numbers, strings, `true` /
 `false` / `null`, `a.b` / `a[0]`, `+ - * / %`, `== != < <= > >=`, `&& || !`,
-`cond ? a : b`, and the helpers `len() join() round() floor() ceil() max() min()
-upper() lower() String() Number()`. No `eval`; a syntax error is a validation problem.
+`cond ? a : b`, and helpers `len() round() floor() ceil() max() min() upper() lower()
+join() sum() avg() first() last() slice() reverse() sort() distinct() includes()
+indexOf() concat() range() keys() values() split() replace() startsWith() endsWith()
+trim() String() Number()`. String-lambda helpers: `filter(items, "x => x.price > 10")`,
+`map(items, "x => x.name")`, `find()`, `some()`, `every()`, `sortBy(items, "x => x.price", "desc")`
+(an arrow-less string uses `it`). No `eval`; a syntax error is a validation problem.
 
 ### v0.6 — Button actions
 

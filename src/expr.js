@@ -258,8 +258,60 @@ export function evaluateAst(ast, scope) {
     case 'call': {
       // Only a tiny allow-list of pure helpers; no arbitrary function values.
       if (ast.fn.k !== 'var') return undefined
+      if (has(LAMBDA_HELPERS, ast.fn.name)) return lambdaHelper(ast.fn.name, ast.args, scope)
       const args = ast.args.map((x) => evaluateAst(x, scope))
       return callHelper(ast.fn.name, args)
+    }
+  }
+  return undefined
+}
+
+/** v0.14 — helpers that take a predicate/projection as a STRING (a tiny lambda). */
+const LAMBDA_HELPERS = { filter: 1, map: 1, find: 1, some: 1, every: 1, sortBy: 1 }
+
+/**
+ * Parse a string-form lambda: `"x => x.price > 10"` → { param, ast }.
+ * A bare expression has the param `it` (`"it.price > 10"`).
+ */
+function parseLambda(src) {
+  if (typeof src !== 'string') return undefined
+  const i = src.indexOf('=>')
+  let param = 'it'
+  let body = src
+  if (i >= 0) {
+    param = src.slice(0, i).trim()
+    body = src.slice(i + 2)
+    if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(param)) return undefined
+  }
+  try { return { param, ast: parseExpr(body) } } catch (e) { return undefined }
+}
+
+/** Evaluate a lambda for one item: the lambda param shadows the scope. */
+function lambdaValue(lam, item, scope) {
+  const inner = Object.assign({}, scope)
+  inner[lam.param] = item
+  inner['it'] = item
+  return evaluateAst(lam.ast, inner)
+}
+
+function lambdaHelper(name, argAsts, scope) {
+  const arr = argAsts.length ? evaluateAst(argAsts[0], scope) : undefined
+  if (!Array.isArray(arr)) return undefined
+  const lam = parseLambda(argAsts.length > 1 ? evaluateAst(argAsts[1], scope) : undefined)
+  if (!lam) return undefined
+  switch (name) {
+    case 'filter': return arr.filter((x) => truthy(lambdaValue(lam, x, scope)))
+    case 'map': return arr.map((x) => lambdaValue(lam, x, scope))
+    case 'find': return arr.find((x) => truthy(lambdaValue(lam, x, scope)))
+    case 'some': return arr.some((x) => truthy(lambdaValue(lam, x, scope)))
+    case 'every': return arr.every((x) => truthy(lambdaValue(lam, x, scope)))
+    case 'sortBy': {
+      const dir = argAsts.length > 2 ? evaluateAst(argAsts[2], scope) : 'asc'
+      const keyed = arr.map((x, i) => ({ x, i, k: lambdaValue(lam, x, scope) }))
+      keyed.sort((a, b) => (a.k < b.k ? -1 : a.k > b.k ? 1 : a.i - b.i))
+      const out = keyed.map((e) => e.x)
+      if (dir === 'desc') out.reverse()
+      return out
     }
   }
   return undefined
@@ -278,6 +330,31 @@ function callHelper(name, args) {
     case 'join': return Array.isArray(args[0]) ? args[0].join(args[1] ?? ', ') : ''
     case 'upper': return String(args[0] ?? '').toUpperCase()
     case 'lower': return String(args[0] ?? '').toLowerCase()
+    /* -------- v0.14 — array / object / string helpers -------- */
+    case 'sum': return Array.isArray(args[0]) ? args[0].reduce((a, b) => a + (Number(b) || 0), 0) : 0
+    case 'avg': return Array.isArray(args[0]) && args[0].length ? args[0].reduce((a, b) => a + (Number(b) || 0), 0) / args[0].length : 0
+    case 'first': return Array.isArray(args[0]) ? args[0][0] : undefined
+    case 'last': return Array.isArray(args[0]) ? args[0][args[0].length - 1] : undefined
+    case 'slice': return Array.isArray(args[0]) ? args[0].slice(Number(args[1]) || 0, args[2] === undefined ? undefined : Number(args[2])) : undefined
+    case 'reverse': return Array.isArray(args[0]) ? args[0].slice().reverse() : undefined
+    case 'sort': return Array.isArray(args[0]) ? args[0].slice().sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)) : undefined
+    case 'distinct': return Array.isArray(args[0]) ? args[0].filter((v, i, a) => a.indexOf(v) === i) : undefined
+    case 'includes': return (Array.isArray(args[0]) || typeof args[0] === 'string') ? args[0].includes(args[1]) : false
+    case 'indexOf': return (Array.isArray(args[0]) || typeof args[0] === 'string') ? args[0].indexOf(args[1]) : -1
+    case 'concat': return (Array.isArray(args[0]) ? args[0] : []).concat(Array.isArray(args[1]) ? args[1] : (args[1] === undefined ? [] : [args[1]]))
+    case 'range': {
+      const a = Number(args[0] || 0), b = args[1] === undefined ? a : Number(args[1])
+      const start = args[1] === undefined ? 0 : a
+      const out = []; for (let i = start; i < (args[1] === undefined ? a : b); i++) out.push(i)
+      return out
+    }
+    case 'keys': return args[0] && typeof args[0] === 'object' ? Object.keys(args[0]) : []
+    case 'values': return args[0] && typeof args[0] === 'object' ? Object.values(args[0]) : []
+    case 'split': return typeof args[0] === 'string' ? args[0].split(args[1] === undefined ? '' : String(args[1])) : []
+    case 'replace': return typeof args[0] === 'string' ? args[0].split(String(args[1] ?? '')).join(String(args[2] ?? '')) : ''
+    case 'startsWith': return typeof args[0] === 'string' ? args[0].startsWith(String(args[1] ?? '')) : false
+    case 'endsWith': return typeof args[0] === 'string' ? args[0].endsWith(String(args[1] ?? '')) : false
+    case 'trim': return String(args[0] ?? '').trim()
   }
   return undefined
 }
