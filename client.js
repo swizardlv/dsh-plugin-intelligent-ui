@@ -535,6 +535,28 @@ window.__ModuleLoader__.load({
           if (node.height !== undefined && (typeof node.height !== 'number' || !Number.isFinite(node.height))) bad(path + '.height', 'must be a finite number')
           if (node.unit !== undefined && !isText(node.unit)) bad(path + '.unit', 'must be a string or number')
         }
+        /* -------------------------- v0.18 Sparkline / Timeline / Link -------------------------- */
+        if (node.type === 'Sparkline') {
+          if (!Array.isArray(node.values)) bad(path + '.values', 'must be an array of numbers')
+          else node.values.forEach((v, i) => { if (typeof v !== 'number' || !Number.isFinite(v)) bad(path + '.values[' + i + ']', 'must be a finite number') })
+          if (node.height !== undefined && (typeof node.height !== 'number' || !Number.isFinite(node.height))) bad(path + '.height', 'must be a finite number')
+          if (node.label !== undefined && !isText(node.label)) bad(path + '.label', 'must be a string or number')
+        }
+        if (node.type === 'Timeline') {
+          if (!Array.isArray(node.items)) bad(path + '.items', 'must be an array')
+          else node.items.forEach((it, i) => {
+            const ip = path + '.items[' + i + ']'
+            if (!isObject(it)) { bad(ip, 'item must be an object'); return }
+            if (it.time !== undefined && !isText(it.time)) bad(ip + '.time', 'must be a string or number')
+            if (it.title !== undefined && !isText(it.title)) bad(ip + '.title', 'must be a string or number')
+            if (it.text !== undefined && !isText(it.text)) bad(ip + '.text', 'must be a string or number')
+          })
+        }
+        if (node.type === 'Link') {
+          if (typeof node.href !== 'string' || !/^(https?:\/\/|mailto:)/i.test(node.href)) bad(path + '.href', 'must be an http(s):// or mailto: URL')
+          if (node.text !== undefined && !isText(node.text)) bad(path + '.text', 'must be a string or number')
+          if (node.external !== undefined && typeof node.external !== 'boolean') bad(path + '.external', 'must be a boolean')
+        }
         /* -------------------------- v0.7 expression layer -------------------------- */
         if (node.when !== undefined) {
           const p = exprProblem(node.when)
@@ -1099,6 +1121,17 @@ window.__ModuleLoader__.load({
 .iui-iframe { width: 100%; border: 1px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-md); background: transparent; display: block; }
 .iui-chart text { font-family: var(--dsw-font-family); }
 .iui-unknown { display: inline-block; font-size: 12px; color: var(--dsw-alias-label-tertiary); }
+.iui-sparkline { display: inline-block; vertical-align: middle; }
+.iui-timeline { list-style: none; margin: 0; padding: 0; }
+.iui-tl-item { position: relative; margin: 0 0 0 4px; padding: 0 0 12px 18px; border-left: 2px solid var(--dsw-alias-border-l1); }
+.iui-tl-item:last-child { border-left-color: transparent; padding-bottom: 0; }
+.iui-tl-dot { position: absolute; left: -5px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--dsw-alias-link); }
+.iui-tl-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.iui-tl-time { font-size: 12px; color: var(--dsw-alias-label-tertiary); font-variant-numeric: tabular-nums; }
+.iui-tl-title { font-size: 13px; font-weight: 600; }
+.iui-tl-text { font-size: 13px; color: var(--dsw-alias-label-secondary); line-height: 1.55; }
+.iui-link { color: var(--dsw-alias-link); text-decoration: underline; text-underline-offset: 2px; }
+.iui-link:hover { text-decoration-thickness: 2px; }
 `
 
     /** One `<style>` element per block (cheap, idempotent, works in SSR too). */
@@ -1551,6 +1584,56 @@ window.__ModuleLoader__.load({
     }
 
     /* ------------------------------------------------------------------ *
+     *  v0.18 — Sparkline / Timeline / Link                                 *
+     * ------------------------------------------------------------------ */
+
+    /**
+     * Sparkline {values: number[], height?, label?} — a tiny inline trend line
+     * with no axes: a stroke, a soft area and a dot on the last point.
+     */
+    function Sparkline({ node }) {
+      const values = Array.isArray(node.values) ? node.values.map((v) => num(v, 0)) : []
+      const H = Math.min(120, Math.max(24, num(node.height, 40)))
+      const W = 120
+      const pad = 3
+      const top = Math.max(1, ...values.map((v) => Math.abs(v)))
+      const n = values.length
+      const x = (i) => n <= 1 ? W / 2 : pad + (W - pad * 2) * (i / (n - 1))
+      const y = (v) => pad + (H - pad * 2) * (1 - Math.max(0, Math.min(1, v / top)))
+      const pts = values.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ')
+      return h('svg', { className: 'iui-chart iui-sparkline', viewBox: '0 0 ' + W + ' ' + H, width: W, height: H,
+        role: 'img', 'aria-label': (node.label ? toText(node.label) + ': ' : '') + 'sparkline of ' + n + ' values' },
+      n ? h('polygon', { points: pts + ' ' + x(n - 1).toFixed(1) + ',' + (H - pad) + ' ' + x(0).toFixed(1) + ',' + (H - pad), fill: C.accent, fillOpacity: 0.12 }) : null,
+      n ? h('polyline', { points: pts, fill: 'none', stroke: C.accent, strokeWidth: 1.5, strokeLinejoin: 'round', strokeLinecap: 'round' }) : null,
+      n ? h('circle', { cx: x(n - 1), cy: y(values[n - 1]), r: 2.5, fill: C.accent }) : null)
+    }
+
+    /**
+     * Timeline {items: [{time?, title?, text?}]} — a vertical list with a dot and a
+     * line per entry.
+     */
+    function Timeline({ node }) {
+      const items = (Array.isArray(node.items) ? node.items : []).filter(isObject)
+      return h('ol', { className: 'iui-timeline' },
+        items.map((it, i) => h('li', { key: i, className: 'iui-tl-item' },
+          h('span', { className: 'iui-tl-dot', 'aria-hidden': true }),
+          h('div', { className: 'iui-tl-head' },
+            it.time !== undefined ? h('span', { className: 'iui-tl-time' }, toText(it.time)) : null,
+            it.title !== undefined ? h('span', { className: 'iui-tl-title' }, toText(it.title)) : null),
+          it.text !== undefined ? h('div', { className: 'iui-tl-text' }, toText(it.text)) : null)))
+    }
+
+    /** Link {href, text?, external?} — an http(s):// or mailto: link. */
+    function Link({ node }) {
+      const href = toText(node.href)
+      return h('a', {
+        className: 'iui-link', href,
+        target: node.external === false ? undefined : '_blank',
+        rel: node.external === false ? undefined : 'noopener noreferrer',
+      }, toText(node.text) || href)
+    }
+
+    /* ------------------------------------------------------------------ *
      *  v0.3 — Js node: model-authored JS in a sandboxed iframe            *
      * ------------------------------------------------------------------ */
 
@@ -1747,7 +1830,8 @@ window.__ModuleLoader__.load({
     function Each() { return null }
 
     const TYPES = { Stack, Row, Card, Heading, Text, Callout, Badge, Stat, KeyValue, Table, Bar, Slider, Toggle, Tabs, Button,
-      List, Code, Progress, Accordion, Image, Js, Each, Chart, TextInput, Select, Html }
+      List, Code, Progress, Accordion, Image, Js, Each, Chart, TextInput, Select, Html,
+      Sparkline, Timeline, Link }
 
     /* ------------------------------------------------------------------ *
      *  v0.7 — the binding pass: `when`, `Each`, `{{ expr }}`               *

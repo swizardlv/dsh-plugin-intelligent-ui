@@ -95,6 +95,12 @@ const SAMPLES = [
   { type: 'Slider', name: 'n_{{ i }}' },
   { type: 'Slider', name: 'n_{{ i + }}' },
   { type: 'Slider', name: '' },
+  { type: 'Sparkline', values: [1, 2, 3] },
+  { type: 'Sparkline' },
+  { type: 'Timeline', items: [{ title: 'a', time: '9:00' }] },
+  { type: 'Timeline', items: 'x' },
+  { type: 'Link', href: 'https://x' },
+  { type: 'Link', href: 'javascript:1' },
 ]
 
 test('host and client validators agree on every sample', () => {

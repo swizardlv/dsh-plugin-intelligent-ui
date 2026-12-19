@@ -3,6 +3,20 @@
 All notable changes to `@swizardlv/dsh-plugin-intelligent-ui`.
 Release notes for each tag are also on GitHub Releases.
 
+## v0.18.0 — 2026-12-19
+
+**More primitives — `Sparkline`, `Timeline`, `Link`.**
+
+- `Sparkline {values, height?, label?}` — a tiny inline trend line (no axes):
+  polyline + soft area + a dot on the last point; height 24–120, default 40.
+- `Timeline {items: [{time?, title?, text?}]}` — a vertical timeline: a dot and a line
+  per entry (ordered list).
+- `Link {href, text?, external?}` — an http(s):// or mailto: link; text defaults to
+  href; opens in a new tab unless `external: false`; javascript:/file: rejected.
+- TYPES + validation in both copies, `IUI_CSS` classes, FORMAT_GUIDE lines.
+- Tests: 214 total (adds `test/primitives2.test.mjs`).
+- Design: `docs/superpowers/specs/2026-12-19-intelligent-ui-v0.18-design.md`.
+
 ## v0.17.0 — 2026-12-19
 
 **JSX-lite structural sugar — `<Tabs><Tab>` and `<Accordion><Section>`.**

@@ -20,6 +20,7 @@ export const TYPES = [
   'Table', 'Bar', 'Slider', 'Toggle', 'Tabs', 'Button',
   'List', 'Code', 'Progress', 'Accordion', 'Image', 'Js',
   'Each', 'Chart', 'TextInput', 'Select', 'Html',
+  'Sparkline', 'Timeline', 'Link',
 ]
 
 /** A name an expression can bind: letters, digits, _ and $; not a leading digit. */
@@ -192,6 +193,28 @@ export function validateTree(root) {
       if (node.max !== undefined && (typeof node.max !== 'number' || !Number.isFinite(node.max) || node.max < 0)) bad(path + '.max', 'must be a non-negative finite number')
       if (node.height !== undefined && (typeof node.height !== 'number' || !Number.isFinite(node.height))) bad(path + '.height', 'must be a finite number')
       if (node.unit !== undefined && !isText(node.unit)) bad(path + '.unit', 'must be a string or number')
+    }
+    /* ---------------------------- v0.18 Sparkline / Timeline / Link ---------------------------- */
+    if (node.type === 'Sparkline') {
+      if (!Array.isArray(node.values)) bad(path + '.values', 'must be an array of numbers')
+      else node.values.forEach((v, i) => { if (typeof v !== 'number' || !Number.isFinite(v)) bad(path + '.values[' + i + ']', 'must be a finite number') })
+      if (node.height !== undefined && (typeof node.height !== 'number' || !Number.isFinite(node.height))) bad(path + '.height', 'must be a finite number')
+      if (node.label !== undefined && !isText(node.label)) bad(path + '.label', 'must be a string or number')
+    }
+    if (node.type === 'Timeline') {
+      if (!Array.isArray(node.items)) bad(path + '.items', 'must be an array')
+      else node.items.forEach((it, i) => {
+        const ip = path + '.items[' + i + ']'
+        if (!isObject(it)) { bad(ip, 'item must be an object'); return }
+        if (it.time !== undefined && !isText(it.time)) bad(ip + '.time', 'must be a string or number')
+        if (it.title !== undefined && !isText(it.title)) bad(ip + '.title', 'must be a string or number')
+        if (it.text !== undefined && !isText(it.text)) bad(ip + '.text', 'must be a string or number')
+      })
+    }
+    if (node.type === 'Link') {
+      if (typeof node.href !== 'string' || !/^(https?:\/\/|mailto:)/i.test(node.href)) bad(path + '.href', 'must be an http(s):// or mailto: URL')
+      if (node.text !== undefined && !isText(node.text)) bad(path + '.text', 'must be a string or number')
+      if (node.external !== undefined && typeof node.external !== 'boolean') bad(path + '.external', 'must be a boolean')
     }
     /* ---------------------------- v0.7 expression layer ---------------------------- */
     if (node.when !== undefined) {

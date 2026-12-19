@@ -69,6 +69,9 @@ Tabs / Accordion sugar: <Tabs><Tab label="One">…</Tab></Tabs> and
 - Table {columns: string[], rows: any[][]}
 - Bar {label?, value, max?}: a proportional bar
 - Chart {kind?: "bar"|"line", values: number[], labels?: string[], max?, height?: number, unit?: string, label?}: a small SVG bar (default) or line chart. values is the series; labels (same order) name the x positions. height 120-320, default 160. Example: {"type":"Chart","kind":"line","values":[3,7,5,12],"labels":["Q1","Q2","Q3","Q4"],"unit":"k"}
+- Sparkline {values: number[], height?, label?}: a tiny inline trend line (no axes) — 24-120 height, default 40
+- Timeline {items: [{time?, title?, text?}]}: a vertical timeline with a dot per entry
+- Link {href, text?, external?}: an http(s):// or mailto: link (opens in a new tab unless external=false)
 - Progress {label?, value, max?}: a progress bar
 - List {items: (string | {text, tone?})[], ordered?: boolean}
 - Code {text, lang?}: monospace block

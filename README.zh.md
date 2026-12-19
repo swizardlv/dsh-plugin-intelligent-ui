@@ -52,6 +52,9 @@ React 组件——堆叠布局、数值、表格、条形、标签页、滑块�
 | `Table` | `columns: string[]`, `rows: any[][]` |
 | `Bar` | `label?`, `value`, `max?` |
 | `Chart` | `kind?`（`bar`/`line`）, `values`, `labels?`, `max?`, `height?`, `unit?`, `label?` — SVG 图表 |
+| `Sparkline` | `values`, `height?`, `label?` — 迷你趋势线 |
+| `Timeline` | `items: [{time?, title?, text?}]` — 纵向时间线 |
+| `Link` | `href`（http(s):// 或 mailto:）, `text?`, `external?` |
 | `Slider` | `label?`, `value`, `min?`, `max?`, `step?`, `name?` — 可交互 |
 | `Toggle` | `label`, `value?`, `name?` — 可交互 |
 | `Tabs` | `tabs: [{label, children}]`, `name?` — 可交互 |
@@ -82,7 +85,7 @@ plugin_manager action: install_bundle target: /absolute/path/to/dsh-plugin-intel
 ## 开发
 
 ```
-npm test       # node --test — 206 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart、inputs-security、perf、compile、design、bridge、expr2、jsx、each-state、jsx-sugar
+npm test       # node --test — 214 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart、inputs-security、perf、compile、design、bridge、expr2、jsx、each-state、jsx-sugar、primitives2
 npm run check  # 语法检查 + 测试
 ```
 
@@ -93,6 +96,12 @@ MIT —— 见 [LICENSE](LICENSE)。
 ## 版本历史
 
 版本历史（最新的在前）。每个版本的详细说明见 [CHANGELOG](CHANGELOG.md)。
+
+### v0.18 —— 更多原语：Sparkline / Timeline / Link
+
+- `Sparkline {values, height?, label?}` —— 迷你内联趋势线（无坐标轴）
+- `Timeline {items: [{time?, title?, text?}]}` —— 纵向时间线（每项一个圆点）
+- `Link {href, text?, external?}` —— http(s):// 或 mailto: 链接（默认新标签页）
 
 ### v0.17 —— JSX-lite 的 Tabs / Accordion 结构糖
 

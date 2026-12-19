@@ -63,6 +63,9 @@ It is not affiliated with OpenAI.
 | `Table` | `columns: string[]`, `rows: any[][]` |
 | `Bar` | `label?`, `value`, `max?` |
 | `Chart` | `kind?` (`bar`/`line`), `values`, `labels?`, `max?`, `height?`, `unit?`, `label?` — SVG chart |
+| `Sparkline` | `values`, `height?`, `label?` — tiny inline trend line |
+| `Timeline` | `items: [{time?, title?, text?}]` — vertical timeline |
+| `Link` | `href` (http(s):// or mailto:), `text?`, `external?` |
 | `Slider` | `label?`, `value`, `min?`, `max?`, `step?`, `name?` — interactive |
 | `Toggle` | `label`, `value?`, `name?` — interactive |
 | `Tabs` | `tabs: [{label, children}]`, `name?` — interactive |
@@ -94,7 +97,7 @@ Requires DSH `^0.3.0-rc.3` (`dsh.engines.dsh`).
 ## Development
 
 ```
-npm test     # node --test — 206 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart, inputs-security, perf, compile, design, bridge, expr2, jsx, each-state, jsx-sugar
+npm test     # node --test — 214 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart, inputs-security, perf, compile, design, bridge, expr2, jsx, each-state, jsx-sugar, primitives2
 npm run check  # syntax check + tests
 ```
 
@@ -105,6 +108,12 @@ MIT — see [LICENSE](LICENSE).
 ## Release notes
 
 Version history, newest first. Each version has a detail section in the [CHANGELOG](CHANGELOG.md).
+
+### v0.18 — more primitives: Sparkline / Timeline / Link
+
+- `Sparkline {values, height?, label?}` — a tiny inline trend line (no axes).
+- `Timeline {items: [{time?, title?, text?}]}` — a vertical timeline with a dot per entry.
+- `Link {href, text?, external?}` — an http(s):// or mailto: link (new tab by default).
 
 ### v0.17 — JSX-lite structural sugar for Tabs / Accordion
 
