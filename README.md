@@ -112,6 +112,16 @@ value. Stored under `dsh-intelligent-ui:v1:<sessionId>` (JSON object, at most
 mode) are swallowed — the in-memory cache still works. This is per-browser
 and per-session; it is not synced between devices.
 
+### v0.5 — streaming partial render (see the answer while it streams)
+
+While a block is still streaming, DSH no longer shows raw JSON: the plugin
+repairs the cut-off JSON (closes the open string / bracket at the latest
+finished-value boundary) and renders the complete part immediately. A prefix
+that is not yet parsable still falls back to the code block. The block id used
+for state is now stable while streaming (`blockIdOf`: hash of the leading 120
+chars), so a Slider dragged mid-stream keeps its value through the later
+chunks and the final render.
+
 ## Install
 
 From the Plugins page, add this directory as a local bundle, or:
@@ -128,7 +138,7 @@ Requires DSH `^0.3.0-rc.3` (`dsh.engines.dsh`).
 ## Development
 
 ```
-npm test     # node --test — 50 tests: schema, parity, SSR, host + tool
+npm test     # node --test — 90 tests: schema, parity, SSR, host + tool, storage, partial
 npm run check  # syntax check + tests
 ```
 

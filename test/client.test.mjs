@@ -145,11 +145,19 @@ test('the fence layer renders an unknown type as a placeholder without throwing'
   assert.ok(el && typeof el === 'object')
 })
 
-test('IntelligentUiFence falls back to children when streaming', () => {
+test('IntelligentUiFence renders the parsable part while streaming (v0.5)', () => {
   let captured
   const ctx = { slots: { inject: (_k, cb) => cb(), register: (_s, c) => { captured = c } } }
   mod.apply(ctx)
   const out = captured({ code: '{"type":"Heading"', streaming: true, children: 'CHILD' })
+  assert.notEqual(out, 'CHILD')
+})
+
+test('IntelligentUiFence falls back to children when the streamed JSON is not yet parsable', () => {
+  let captured
+  const ctx = { slots: { inject: (_k, cb) => cb(), register: (_s, c) => { captured = c } } }
+  mod.apply(ctx)
+  const out = captured({ code: '{"type":', streaming: true, children: 'CHILD' })
   assert.equal(out, 'CHILD')
 })
 

@@ -3,6 +3,22 @@
 All notable changes to `@swizardlv/dsh-plugin-intelligent-ui`.
 Release notes for each tag are also on GitHub Releases.
 
+## v0.5.0 — 2026-12-19
+
+**Streaming partial render — see and use the answer while it streams.**
+
+- While `streaming` is true the block is no longer shown as code: `parsePartialTree`
+  repairs the cut-off JSON (closes the open string / brackets at the latest
+  finished-value boundary) and renders the complete part immediately.
+- When the prefix is not yet parsable, the plain code block still shows.
+- **Stable block id while streaming**: the state key now uses
+  `blockIdOf(code)` = hash of the leading 120 chars, so a Slider dragged
+  mid-stream keeps its value through later chunks and the final render
+  (previously the block hash changed every chunk → state would reset).
+- `src/partial.js` + inline client copy with a parity test.
+- Tests: 90 total (adds `test/partial.test.mjs`).
+- Design: `docs/superpowers/specs/2026-12-19-intelligent-ui-v0.5-design.md`.
+
 ## v0.4.0 — 2026-12-19
 
 **State that survives a page reload.**

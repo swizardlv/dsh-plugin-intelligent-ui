@@ -126,6 +126,79 @@ window.__ModuleLoader__.load({
     }
 
     /* ------------------------------------------------------------------ *
+     *  v0.5 — partial JSON repair while the block is still streaming       *
+     * ------------------------------------------------------------------ */
+
+    const PARTIAL_LOOKBACK = 4096
+
+    /** Close a cut-off JSON prefix: missing quote, trailing comma, open brackets. */
+    function tryClosePrefix(prefix) {
+      const stack = []
+      let inStr = false
+      let esc = false
+      for (let i = 0; i < prefix.length; i++) {
+        const ch = prefix[i]
+        if (inStr) {
+          if (esc) esc = false
+          else if (ch === '\\') esc = true
+          else if (ch === '"') inStr = false
+        } else if (ch === '"') inStr = true
+        else if (ch === '{' || ch === '[') stack.push(ch)
+        else if (ch === '}' || ch === ']') stack.pop()
+      }
+      let s = prefix
+      if (inStr) {
+        if (esc) s = s.slice(0, -1)
+        s += '"'
+      }
+      s = s.replace(/[\s,]+$/, '')
+      for (let i = stack.length - 1; i >= 0; i--) s += stack[i] === '{' ? '}' : ']'
+      try { return JSON.parse(s) } catch (e) { return undefined }
+    }
+
+    /** Turn a streamed, cut-off JSON text into a renderable tree (inline copy of src/partial.js). */
+    function parsePartialTree(text) {
+      if (typeof text !== 'string' || text.trim() === '') return { ok: false, reason: 'empty' }
+      try {
+        const v = JSON.parse(text)
+        if (isObject(v) && typeof v.type === 'string' && validateTree(v).length === 0) return { ok: true, tree: v }
+      } catch (e) { /* fall through to the repair */ }
+
+      const cuts = []
+      const stack = []
+      let inStr = false
+      let esc = false
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i]
+        if (inStr) {
+          if (esc) esc = false
+          else if (ch === '\\') esc = true
+          else if (ch === '"') inStr = false
+        } else if (ch === '"') inStr = true
+        else if (ch === '{' || ch === '[') stack.push(ch)
+        else if (ch === '}' || ch === ']') { stack.pop(); cuts.push({ cut: i + 1, stack: stack.slice() }) }
+        else if (ch === ',') cuts.push({ cut: i, stack: stack.slice() })
+      }
+
+      const from = Math.max(0, cuts.length - 400)
+      for (let k = cuts.length - 1; k >= from; k--) {
+        const { cut, stack: st } = cuts[k]
+        if (text.length - cut > PARTIAL_LOOKBACK) break
+        let s = text.slice(0, cut).replace(/[\s,]+$/, '')
+        for (let j = st.length - 1; j >= 0; j--) s += st[j] === '{' ? '}' : ']'
+        let v
+        try { v = JSON.parse(s) } catch (e) { continue }
+        if (!isObject(v) || typeof v.type !== 'string') continue
+        if (validateTree(v).length !== 0) continue
+        return { ok: true, tree: v }
+      }
+
+      const v = tryClosePrefix(text)
+      if (isObject(v) && typeof v.type === 'string' && validateTree(v).length === 0) return { ok: true, tree: v }
+      return { ok: false, reason: 'not yet a complete tree' }
+    }
+
+    /* ------------------------------------------------------------------ *
      *  Theme-token helpers                                                 *
      * ------------------------------------------------------------------ */
 
@@ -289,8 +362,9 @@ window.__ModuleLoader__.load({
 
     /**
      * Module-level cache of primitive interaction state, keyed by
-     * `blockHash + '|' + nodeHash`. A React state initializer reads it; an
-     * onChange writes it back. LIMIT keeps the cache from growing forever.
+     * `blockIdOf(code) + '|' + nodeHash` (v0.5: the block id is stable while
+     * the block streams). A React state initializer reads it; an onChange
+     * writes it back. LIMIT keeps the cache from growing forever.
      */
     const STATE_CACHE_LIMIT = 200
     const stateCache = new Map()
@@ -311,6 +385,14 @@ window.__ModuleLoader__.load({
 
     /** A stable per-fence prefix for the state cache (same block → same prefix). */
     function blockHash(code) { return hashText(String(code)) }
+
+    /**
+     * v0.5 — a block id that is stable while the block streams (the tail
+     * grows every chunk): hash of the leading characters. Use this as the
+     * state key's block part so a slider dragged mid-stream keeps its value
+     * through every later chunk and the final render.
+     */
+    function blockIdOf(code) { return hashText(String(code).slice(0, 120)) }
 
     /* ------------------------------------------------------------------ *
      *  v0.4 — persistence: localStorage, keyed per session + block key     *
@@ -539,9 +621,9 @@ window.__ModuleLoader__.load({
     /** The fence layer component: parse, then render; fall back to the plain code block. */
     function IntelligentUiFence(props) {
       const { code, streaming, meta, children } = props
-      const parsed = useMemo(() => (streaming ? null : parseTree(code)), [code, streaming])
-      const block = useMemo(() => blockHash(code), [code])
-      if (streaming || parsed === null) return children
+      const parsed = useMemo(() => (streaming ? parsePartialTree(code) : parseTree(code)), [code, streaming])
+      const block = useMemo(() => blockIdOf(code), [code])
+      if (streaming && !parsed.ok) return children
       if (!parsed.ok) {
         return h(React.Fragment, null, children,
           h('div', { role: 'status', style: { fontSize: '12px', color: C.dim, marginTop: '4px' } },
@@ -569,7 +651,7 @@ window.__ModuleLoader__.load({
         }, IntelligentUiFence))
       },
       // Exposed for unit tests only; not part of the plugin contract.
-      __test: { parseTree, validateTree, LIMITS, TYPES, metaTitle, stateCache, blockHash, hashText, cacheGet, cacheSet, buildSandboxDocument, escapeScript, validateSavedState, readSessionState, readPersisted, writePersisted, LS_PREFIX, LS_MAX_KEYS },
+      __test: { parseTree, parsePartialTree, tryClosePrefix, blockIdOf, validateTree, LIMITS, TYPES, metaTitle, stateCache, blockHash, hashText, cacheGet, cacheSet, buildSandboxDocument, escapeScript, validateSavedState, readSessionState, readPersisted, writePersisted, LS_PREFIX, LS_MAX_KEYS },
     }
   },
 })

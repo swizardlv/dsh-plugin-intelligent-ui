@@ -67,9 +67,19 @@ test('unknown type renders a placeholder, not a crash', () => {
   assert.match(out, /Unknown component: Nope/)
 })
 
-test('streaming renders the plain code-block fallback', () => {
+test('streaming renders the parsable prefix instead of the code block (v0.5)', () => {
+  const out = renderToStaticMarkup(React.createElement(Fence, {
+    code: '{"type":"Stack","children":[{"type":"Heading","text":"x"},{"type":"Stat","label":"Flour","value":"525 g"',
+    streaming: true, children: 'FALLBACK',
+  }))
+  assert.notEqual(out, 'FALLBACK')
+  assert.match(out, /Flour/)
+  assert.match(out, />x</)
+})
+
+test('streaming with a not-yet-parsable prefix still falls back to the code block', () => {
   assert.equal(renderToStaticMarkup(React.createElement(Fence, {
-    code: '{"type":"Heading","text":"x"}', streaming: true, children: 'FALLBACK',
+    code: '{"type":', streaming: true, children: 'FALLBACK',
   })), 'FALLBACK')
 })
 
