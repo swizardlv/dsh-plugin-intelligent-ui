@@ -412,6 +412,19 @@ window.__ModuleLoader__.load({
           if (typeof v !== 'string' || v.trim() === '') bad(path + '.action.' + known[0], 'must be a non-empty string')
           else if (v.length > 2000) bad(path + '.action.' + known[0], 'must be under 2000 characters')
         }
+        /* -------------------------- v0.8 Chart -------------------------- */
+        if (node.type === 'Chart') {
+          if (!Array.isArray(node.values)) bad(path + '.values', 'must be an array of numbers')
+          else node.values.forEach((v, i) => { if (typeof v !== 'number' || !Number.isFinite(v)) bad(path + '.values[' + i + ']', 'must be a finite number') })
+          if (node.kind !== undefined && node.kind !== 'bar' && node.kind !== 'line') bad(path + '.kind', 'must be "bar" or "line"')
+          if (node.labels !== undefined) {
+            if (!Array.isArray(node.labels)) bad(path + '.labels', 'must be an array')
+            else node.labels.forEach((v, i) => { if (!isText(v)) bad(path + '.labels[' + i + ']', 'must be a string or number') })
+          }
+          if (node.max !== undefined && (typeof node.max !== 'number' || !Number.isFinite(node.max) || node.max < 0)) bad(path + '.max', 'must be a non-negative finite number')
+          if (node.height !== undefined && (typeof node.height !== 'number' || !Number.isFinite(node.height))) bad(path + '.height', 'must be a finite number')
+          if (node.unit !== undefined && !isText(node.unit)) bad(path + '.unit', 'must be a string or number')
+        }
         /* -------------------------- v0.7 expression layer -------------------------- */
         if (node.when !== undefined) {
           const p = exprProblem(node.when)
@@ -888,6 +901,58 @@ window.__ModuleLoader__.load({
     }
 
     /* ------------------------------------------------------------------ *
+     *  v0.8 — Chart: a small SVG bar / line chart from values              *
+     * ------------------------------------------------------------------ */
+
+    /**
+     * Chart {kind?: 'bar'|'line', values: number[], labels?: string[], max?: number,
+     *        height?: number (120-320), unit?: string}
+     * A dependency-free SVG chart: bars (default) or a line through the values.
+     */
+    function Chart({ node }) {
+      const kind = node.kind === 'line' ? 'line' : 'bar'
+      const values = Array.isArray(node.values) ? node.values.map((v) => num(v, 0)) : []
+      const labels = Array.isArray(node.labels) ? node.labels : []
+      const H = Math.min(320, Math.max(120, num(node.height, 160)))
+      const W = 400
+      const padL = 30, padR = 8, padT = 10
+      const padB = labels.length ? 20 : 8
+      const plotW = W - padL - padR
+      const plotH = H - padT - padB
+      const top = num(node.max, 0) > 0 ? num(node.max, 0) : Math.max(1, ...values.map((v) => Math.abs(v)))
+      const unit = toText(node.unit)
+      const slots = values.length || 1
+      const slot = plotW / slots
+      const xOf = (i) => padL + slot * i + slot / 2
+      const yOf = (v) => padT + plotH * (1 - Math.max(0, Math.min(1, v / top)))
+      const children = []
+      // baseline + the max tick on the left
+      children.push(h('line', { key: 'base', x1: padL, y1: padT + plotH, x2: W - padR, y2: padT + plotH, stroke: C.line2, strokeWidth: 1 }))
+      children.push(h('text', { key: 'max', x: 2, y: padT + 9, fontSize: 10, fill: C.dim }, (String(top) + (unit ? ' ' + unit : ''))))
+      if (kind === 'bar') {
+        const bw = Math.max(2, slot * 0.6)
+        values.forEach((v, i) => {
+          const y = yOf(v)
+          children.push(h('rect', { key: 'b' + i, x: xOf(i) - bw / 2, y, width: bw, height: Math.max(0, padT + plotH - y), rx: 2, fill: C.accent },
+            h('title', null, (labels[i] !== undefined ? toText(labels[i]) + ': ' : '') + String(v) + (unit ? ' ' + unit : ''))))
+        })
+      } else if (values.length) {
+        const pts = values.map((v, i) => xOf(i).toFixed(1) + ',' + yOf(v).toFixed(1)).join(' ')
+        children.push(h('polyline', { key: 'line', points: pts, fill: 'none', stroke: C.accent, strokeWidth: 2, strokeLinejoin: 'round' }))
+        values.forEach((v, i) => children.push(h('circle', { key: 'c' + i, cx: xOf(i), cy: yOf(v), r: 3, fill: C.accent },
+          h('title', null, (labels[i] !== undefined ? toText(labels[i]) + ': ' : '') + String(v) + (unit ? ' ' + unit : '')))))
+      }
+      labels.forEach((lb, i) => {
+        if (i >= slots) return
+        children.push(h('text', { key: 'l' + i, x: xOf(i), y: H - 2, fontSize: 10, fill: C.dim, textAnchor: 'middle' }, toText(lb)))
+      })
+      return h('div', { style: { ...box } },
+        h('svg', { viewBox: '0 0 ' + W + ' ' + H, width: '100%', height: H, role: 'img',
+          'aria-label': (node.label ? toText(node.label) + ': ' : '') + 'chart of ' + values.length + ' values',
+          style: { display: 'block', maxWidth: '100%' } }, children))
+    }
+
+    /* ------------------------------------------------------------------ *
      *  v0.3 — Js node: model-authored JS in a sandboxed iframe            *
      * ------------------------------------------------------------------ */
 
@@ -990,7 +1055,7 @@ window.__ModuleLoader__.load({
     function Each() { return null }
 
     const TYPES = { Stack, Row, Card, Heading, Text, Callout, Badge, Stat, KeyValue, Table, Bar, Slider, Toggle, Tabs, Button,
-      List, Code, Progress, Accordion, Image, Js, Each }
+      List, Code, Progress, Accordion, Image, Js, Each, Chart }
 
     /* ------------------------------------------------------------------ *
      *  v0.7 — the binding pass: `when`, `Each`, `{{ expr }}`               *
@@ -1109,25 +1174,59 @@ window.__ModuleLoader__.load({
       return (m[1] ?? m[2] ?? m[3] ?? '').trim().slice(0, 120)
     }
 
+    /* ------------------------------------------------------------------ *
+     *  v0.8 — early image prefetch while the block is still streaming     *
+     * ------------------------------------------------------------------ */
+
+    /** URLs already handed to the browser's image cache (module-level, bounded). */
+    const prefetchedImages = new Set()
+    const PREFETCH_LIMIT = 200
+
+    /**
+     * Warm the browser cache for every `Image` node's http(s) src in a tree —
+     * including a partial tree parsed from a still-streaming block. Called from
+     * a useEffect so the model's image starts loading before the block settles.
+     * @returns {number} how many new URLs were started.
+     */
+    function prefetchImages(tree) {
+      // NB: the local `Image` component shadows the DOM constructor — read globalThis.Image.
+      const ImageCtor = (typeof globalThis !== 'undefined') ? globalThis.Image : undefined
+      if (typeof ImageCtor !== 'function') return 0
+      let started = 0
+      const one = (src) => {
+        if (typeof src !== 'string' || !/^https?:\/\//i.test(src)) return
+        if (prefetchedImages.has(src)) return
+        if (prefetchedImages.size >= PREFETCH_LIMIT) return
+        prefetchedImages.add(src)
+        try { const img = new ImageCtor(); img.src = src; started++ } catch (e) { /* ignore */ }
+      }
+      const walk = (node) => {
+        if (!isObject(node)) return
+        if (node.type === 'Image') one(node.src)
+        if (Array.isArray(node.children)) node.children.forEach(walk)
+        if (Array.isArray(node.tabs)) node.tabs.forEach((t) => { if (isObject(t)) walk(t) })
+        if (Array.isArray(node.items)) node.items.forEach((it) => { if (isObject(it) && Array.isArray(it.children)) walk(it) })
+      }
+      walk(tree)
+      return started
+    }
+
     /** The fence layer component: parse, then render; fall back to the plain code block. */
     function IntelligentUiFence(props) {
       const { code, streaming, meta, children } = props
       const parsed = useMemo(() => (streaming ? parsePartialTree(code) : parseTree(code)), [code, streaming])
       const block = useMemo(() => blockIdOf(code), [code])
-      if (streaming && !parsed.ok) return children
-      if (!parsed.ok) {
-        return h(React.Fragment, null, children,
-          h('div', { role: 'status', style: { fontSize: '12px', color: C.dim, marginTop: '4px' } },
-            'intelligent-ui: could not render this block — ' + parsed.reason))
-      }
       const title = metaTitle(meta)
       const sessionId = typeof props.sessionId === 'string' ? props.sessionId : ''
+      /* v0.8: every hook is called unconditionally, before any early return — the
+       * old `if (!parsed.ok) return` between hooks broke React's hook-order rule
+       * when a streaming block went from "not parsable" to "parsable". */
       const actionsEnv = useMemo(() => ({ inputActions: props.inputActions, sessionId }), [props.inputActions, sessionId])
       /* v0.7 — named state + the expression scope, then one binding pass over the tree. */
       const [named, setNamed] = useState(() => readNamed(sessionId, block))
-      const staticVars = useMemo(() => collectStaticVars(parsed.tree), [parsed])
+      const staticVars = useMemo(() => (parsed.ok ? collectStaticVars(parsed.tree) : {}), [parsed])
       const scope = useMemo(() => Object.assign({}, staticVars, named), [staticVars, named])
-      const bound = useMemo(() => bindNodes([parsed.tree], scope), [parsed, scope])
+      const bound = useMemo(() => (parsed.ok ? bindNodes([parsed.tree], scope) : []), [parsed, scope])
       const namedEnv = useMemo(() => ({
         get: (name) => named[name],
         set: (name, value) => setNamed((prev) => {
@@ -1136,6 +1235,15 @@ window.__ModuleLoader__.load({
           return next
         }),
       }), [named, sessionId, block])
+      /* v0.8 — prefetch Image srcs from the (possibly partial) tree. */
+      useEffect(() => { if (parsed.ok) prefetchImages(parsed.tree) }, [parsed])
+
+      if (streaming && !parsed.ok) return children
+      if (!parsed.ok) {
+        return h(React.Fragment, null, children,
+          h('div', { role: 'status', style: { fontSize: '12px', color: C.dim, marginTop: '4px' } },
+            'intelligent-ui: could not render this block — ' + parsed.reason))
+      }
       return h(FenceErrorBoundary, { fallback: children },
         h(SessionContext.Provider, { value: sessionId },
           h(ActionsContext.Provider, { value: actionsEnv },
@@ -1160,7 +1268,8 @@ window.__ModuleLoader__.load({
       },
       // Exposed for unit tests only; not part of the plugin contract.
       __test: { parseTree, parsePartialTree, tryClosePrefix, blockIdOf, validateTree, LIMITS, TYPES, metaTitle, stateCache, blockHash, hashText, cacheGet, cacheSet, buildSandboxDocument, escapeScript, validateSavedState, readSessionState, readPersisted, writePersisted, LS_PREFIX, LS_MAX_KEYS, runButtonAction, ActionsContext, setClientRuntime: (v) => { clientRuntime = v },
-        tokenizeExpr, parseExpr, evaluateAst, evalExpr, interpolate, templateProblem, exprProblem, collectStaticVars, bindNodes, bindNode, NamedContext, readNamed, nodeKey },
+        tokenizeExpr, parseExpr, evaluateAst, evalExpr, interpolate, templateProblem, exprProblem, collectStaticVars, bindNodes, bindNode, NamedContext, readNamed, nodeKey,
+        prefetchImages, prefetchedImages },
     }
   },
 })

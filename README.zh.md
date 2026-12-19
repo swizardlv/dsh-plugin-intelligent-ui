@@ -51,6 +51,7 @@ React 组件——堆叠布局、数值、表格、条形、标签页、滑块�
 | `KeyValue` | `items: [{k, v}]` |
 | `Table` | `columns: string[]`, `rows: any[][]` |
 | `Bar` | `label?`, `value`, `max?` |
+| `Chart` | `kind?`（`bar`/`line`）, `values`, `labels?`, `max?`, `height?`, `unit?`, `label?` — SVG 图表 |
 | `Slider` | `label?`, `value`, `min?`, `max?`, `step?`, `name?` — 可交互 |
 | `Toggle` | `label`, `value?`, `name?` — 可交互 |
 | `Tabs` | `tabs: [{label, children}]`, `name?` — 可交互 |
@@ -95,6 +96,17 @@ cookie、存储），CSP `default-src 'none'`（无网络）。iframe 里只有�
 下（JSON object，每 session 最多 200 条，超了丢最老的）。存储失败（配额、隐私模式）会被吞掉——
 内存缓存照常工作。这是按浏览器、按会话的，不跨设备同步。
 
+### v0.8 —— Chart + 流式图片预取
+
+- **`Chart`** —— 无依赖的 SVG 柱状（默认）/ 折线图：
+  `{"type":"Chart","kind":"line","values":[3,7,5,12],"labels":["Q1","Q2","Q3","Q4"],"unit":"k"}`。
+  `values` 是系列，`labels` 是 x 标签，`height` 120–320，`max` 是 y 轴上限。
+  每个柱/点有 `<title>` tooltip，svg 是 `role="img"`。
+- **流式图片预取** —— 块还在流式时，已解析出的部分树里的每个 `Image` src 就交给
+  浏览器图片缓存（`new Image().src = url`）；块定稿前图片已在下载。去重（每页 ≤ 200 URL）。
+- 修复：fence 里的 hooks 现在都在 early return 之前调用（流式块从解析不出到能解析时
+  以前会破坏 React 的 hook 顺序）。
+
 ### v0.7 —— 表达式层（`vars`、`{{ expr }}`、`when`、`Each`、`name`）
 
 树现在能「读数据」了：节点上写 `vars: {"n": 3}`，后代就能用 `"text": "共 {{ n }} 份"`
@@ -136,7 +148,7 @@ plugin_manager action: install_bundle target: /absolute/path/to/dsh-plugin-intel
 ## 开发
 
 ```
-npm test       # node --test — 118 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr
+npm test       # node --test — 125 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart
 npm run check  # 语法检查 + 测试
 ```
 

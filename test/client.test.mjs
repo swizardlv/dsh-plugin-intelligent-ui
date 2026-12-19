@@ -28,6 +28,8 @@ function loadClient() {
     useId: () => 'test-id',
     createContext: (value) => ({ _value: value, Provider: Symbol('Provider') }),
     useContext: () => '',
+    useEffect: () => {},
+    useRef: () => ({ current: null }),
   }
   return def.factory((id) => {
     if (id === 'react') return react

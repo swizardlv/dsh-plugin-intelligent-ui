@@ -68,6 +68,14 @@ const SAMPLES = [
   { type: 'Each', of: 'items +', children: [] },
   { type: 'Each', of: 'items', as: '1x', children: [] },
   { type: 'Js', code: 'const s = "{{ n + }}"' },
+  { type: 'Chart', values: [1, 2, 3] },
+  { type: 'Chart', kind: 'line', values: [1], labels: ['a'] },
+  { type: 'Chart', values: 'x' },
+  { type: 'Chart', values: [1, 'a'] },
+  { type: 'Chart', values: [1], kind: 'pie' },
+  { type: 'Chart', values: [1], labels: [{}] },
+  { type: 'Chart', values: [1], max: -1 },
+  { type: 'Chart', values: [1], height: 'tall' },
 ]
 
 test('host and client validators agree on every sample', () => {

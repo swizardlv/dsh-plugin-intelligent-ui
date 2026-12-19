@@ -62,6 +62,7 @@ It is not affiliated with OpenAI.
 | `KeyValue` | `items: [{k, v}]` |
 | `Table` | `columns: string[]`, `rows: any[][]` |
 | `Bar` | `label?`, `value`, `max?` |
+| `Chart` | `kind?` (`bar`/`line`), `values`, `labels?`, `max?`, `height?`, `unit?`, `label?` — SVG chart |
 | `Slider` | `label?`, `value`, `min?`, `max?`, `step?`, `name?` — interactive |
 | `Toggle` | `label`, `value?`, `name?` — interactive |
 | `Tabs` | `tabs: [{label, children}]`, `name?` — interactive |
@@ -113,6 +114,19 @@ value. Stored under `dsh-intelligent-ui:v1:<sessionId>` (JSON object, at most
 mode) are swallowed — the in-memory cache still works. This is per-browser
 and per-session; it is not synced between devices.
 
+### v0.8 — Chart + streaming image prefetch
+
+- **`Chart`** — a dependency-free SVG bar (default) or line chart:
+  `{"type":"Chart","kind":"line","values":[3,7,5,12],"labels":["Q1","Q2","Q3","Q4"],"unit":"k"}`.
+  `values` is the series, `labels` name the x positions, `height` is 120–320, `max`
+  sets the y top. Each bar/point has a `<title>` tooltip and the svg is `role="img"`.
+- **Early image prefetch** — while a block is still streaming, every `Image` src found
+  in the parsed partial tree is handed to the browser's image cache
+  (`new Image().src = url`), so the picture starts loading before the block settles.
+  Deduplicated (≤ 200 URLs per page).
+- Fix: all hooks in the fence now run before the early `return` (a streaming block
+  going from not-parsable to parsable used to break React's hook order).
+
 ### v0.7 — expression layer (`vars`, `{{ expr }}`, `when`, `Each`, `name`)
 
 The tree can now read data. Add `vars: {"n": 3}` to a node (usually the root) and any
@@ -160,7 +174,7 @@ Requires DSH `^0.3.0-rc.3` (`dsh.engines.dsh`).
 ## Development
 
 ```
-npm test     # node --test — 118 tests: schema, parity, SSR, host + tool, storage, partial, action, expr
+npm test     # node --test — 125 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart
 npm run check  # syntax check + tests
 ```
 

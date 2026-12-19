@@ -3,6 +3,22 @@
 All notable changes to `@swizardlv/dsh-plugin-intelligent-ui`.
 Release notes for each tag are also on GitHub Releases.
 
+## v0.8.0 — 2026-12-19
+
+**Chart primitive + streaming image prefetch.**
+
+- New node `Chart {kind?: "bar"|"line", values, labels?, max?, height?, unit?, label?}` —
+  a dependency-free SVG bar (default) or line chart. height 120–320.
+- Early image prefetch (gap-analysis #3, the async half): while a block is still
+  streaming, every `Image` src in the parsed partial tree is handed to the browser's
+  image cache (`new Image().src` — via `globalThis.Image`, the local `Image` component
+  shadows the DOM constructor). Deduplicated, bounded at 200 URLs.
+- Fix: the fence called hooks after an early `return`, so a streaming block flipping
+  from "not parsable" to "parsable" broke React's hook order. All hooks now run
+  unconditionally before any return.
+- Tests: 125 total (adds `test/chart.test.mjs`; parity gains Chart samples).
+- Design: `docs/superpowers/specs/2026-12-19-intelligent-ui-v0.8-design.md`.
+
 ## v0.7.0 — 2026-12-19
 
 **Expression layer — make the tree read data.**

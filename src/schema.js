@@ -19,7 +19,7 @@ export const TYPES = [
   'Stack', 'Row', 'Card', 'Heading', 'Text', 'Callout', 'Badge', 'Stat', 'KeyValue',
   'Table', 'Bar', 'Slider', 'Toggle', 'Tabs', 'Button',
   'List', 'Code', 'Progress', 'Accordion', 'Image', 'Js',
-  'Each',
+  'Each', 'Chart',
 ]
 
 /** A name an expression can bind: letters, digits, _ and $; not a leading digit. */
@@ -142,6 +142,19 @@ export function validateTree(root) {
       const v = node.action[known[0]]
       if (typeof v !== 'string' || v.trim() === '') bad(path + '.action.' + known[0], 'must be a non-empty string')
       else if (v.length > 2000) bad(path + '.action.' + known[0], 'must be under 2000 characters')
+    }
+    /* ---------------------------- v0.8 Chart ---------------------------- */
+    if (node.type === 'Chart') {
+      if (!Array.isArray(node.values)) bad(path + '.values', 'must be an array of numbers')
+      else node.values.forEach((v, i) => { if (typeof v !== 'number' || !Number.isFinite(v)) bad(path + '.values[' + i + ']', 'must be a finite number') })
+      if (node.kind !== undefined && node.kind !== 'bar' && node.kind !== 'line') bad(path + '.kind', 'must be "bar" or "line"')
+      if (node.labels !== undefined) {
+        if (!Array.isArray(node.labels)) bad(path + '.labels', 'must be an array')
+        else node.labels.forEach((v, i) => { if (!isText(v)) bad(path + '.labels[' + i + ']', 'must be a string or number') })
+      }
+      if (node.max !== undefined && (typeof node.max !== 'number' || !Number.isFinite(node.max) || node.max < 0)) bad(path + '.max', 'must be a non-negative finite number')
+      if (node.height !== undefined && (typeof node.height !== 'number' || !Number.isFinite(node.height))) bad(path + '.height', 'must be a finite number')
+      if (node.unit !== undefined && !isText(node.unit)) bad(path + '.unit', 'must be a string or number')
     }
     /* ---------------------------- v0.7 expression layer ---------------------------- */
     if (node.when !== undefined) {
