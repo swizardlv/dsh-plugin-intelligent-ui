@@ -1,0 +1,56 @@
+# Changelog
+
+All notable changes to `@swizardlv/dsh-plugin-intelligent-ui`.
+Release notes for each tag are also on GitHub Releases.
+
+## v0.4.0 — 2026-12-19
+
+**State that survives a page reload.**
+
+- Interaction state (Slider / Toggle / Tabs and the `Js` widget's `ui.state`) is
+  written to `localStorage`, keyed by `sessionId` + block hash:
+  `dsh-intelligent-ui:v1:<sessionId>` (JSON object, ≤ 200 keys per session).
+- Read order: in-memory cache → localStorage → node default. Storage failures
+  (quota, private mode, corrupt JSON) are swallowed.
+- Per-browser / per-session only — not synced between devices.
+- Tests: 76 total (adds `test/storage.test.mjs`, 9 tests).
+- Design: `docs/superpowers/specs/2026-12-19-intelligent-ui-v0.4-design.md`.
+
+## v0.3.0 — 2026-12-19
+
+**`Js` node — model-authored JavaScript in a sandboxed iframe.**
+
+- New primitive `Js {code, height?}`: runs vanilla JS inside
+  `<iframe sandbox="allow-scripts">` (opaque origin, no `allow-same-origin`) with
+  CSP `default-src 'none'` (no network).
+- Restricted API inside the frame: `ui.root`, `ui.state`, `ui.save(value)`,
+  `ui.setHeight(px)`; the host accepts postMessage only from that iframe's
+  `contentWindow`.
+- `</script>` / state JSON escaping, 64 KiB code limit, height clamp 60–600.
+- `src/sandbox.js` + inline client copy with a parity test.
+- Tests: 67 total; design: `docs/superpowers/specs/2026-12-19-intelligent-ui-v0.3-design.md`.
+
+## v0.2.0 — 2026-12-19
+
+**Validator tool, more primitives, fence title, cached state.**
+
+- Host tool `intelligent_ui_check` (`block` → `{ok, problems, summary}`).
+- New primitives: `List`, `Code`, `Progress`, `Accordion`, `Image`.
+- Fence `title="…"` in the info string renders a caption bar.
+- Interaction state survives a remount (bounded in-memory cache, 200 entries).
+- `src/schema.js` pure ESM validator + parity test against the client copy.
+- Tests: 50 total; design: `docs/superpowers/specs/2026-12-19-intelligent-ui-v0.2-design.md`.
+
+## v0.1.0 — 2026-12-19
+
+**Initial release: the `intelligent-ui` fence layer.**
+
+- Client layer on `conversation.chat.markdown.fence` (`key: 'intelligent-ui'`):
+  parses a JSON component tree and renders 15 primitives
+  (Stack, Row, Card, Heading, Text, Callout, Badge, Stat, KeyValue, Table, Bar,
+  Slider, Toggle, Tabs, Button).
+- Streaming / invalid JSON fall back to the plain code block (with a reason note);
+  a render-time error boundary, an unknown-type placeholder.
+- Host `ctx.systemPrompt.section` teaches the model the block syntax.
+- Display metadata: locale (8 languages), icon, detail docs, README (en/zh).
+- Tests: 33 total; design: `docs/superpowers/specs/2026-12-19-intelligent-ui-design.md`.
