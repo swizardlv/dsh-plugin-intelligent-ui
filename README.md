@@ -122,6 +122,11 @@ MIT — see [LICENSE](LICENSE).
 
 Version history, newest first. Each version has a detail section in the [CHANGELOG](CHANGELOG.md).
 
+### v0.19.1 — npm metadata
+
+- npm: `@swizard/dsh-plugin-intelligent-ui@0.19.1` (renamed scope; `private` off).
+- `repository` / `homepage` / `bugs` added, so the npm record links back to the repo.
+
 ### v0.19 — accessibility pass
 
 - `Heading` → real `<h2>/<h3>/<h4>`; `Bar` → `role="meter"`; `Progress`/`Toggle` get

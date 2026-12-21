@@ -108,6 +108,11 @@ MIT —— 见 [LICENSE](LICENSE)。
 
 版本历史（最新的在前）。每个版本的详细说明见 [CHANGELOG](CHANGELOG.md)。
 
+### v0.19.1 —— npm 元数据
+
+- npm: `@swizard/dsh-plugin-intelligent-ui@0.19.1`（scope 改名；去掉 `private`）
+- 补上 `repository` / `homepage` / `bugs`，npm 登记能指回仓库
+
 ### v0.19 —— 可访问性扫尾
 
 - `Heading` → 真正的 `<h2>/<h3>/<h4>`；`Bar` → `role="meter"`；`Progress` / `Toggle` 有

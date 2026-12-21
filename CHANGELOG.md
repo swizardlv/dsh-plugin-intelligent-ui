@@ -3,6 +3,13 @@
 All notable changes to `@swizard/dsh-plugin-intelligent-ui`.
 Release notes for each tag are also on GitHub Releases.
 
+## v0.19.1 — 2026-12-21
+
+**npm metadata.** Adds `repository`, `homepage`, `bugs` (the GitHub repo / the launch
+article), so the npm registry record links back to the repo (the awesome-dsh-plugin
+npm probe requires it). Also the first npm publish: `@swizard/dsh-plugin-intelligent-ui`.
+- `publishConfig` → registry.npmjs.org, access public; `private` removed.
+
 ## v0.19.0 — 2026-12-19
 
 **Accessibility pass.**
