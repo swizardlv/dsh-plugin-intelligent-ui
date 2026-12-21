@@ -11,6 +11,8 @@ React 组件——堆叠布局、数值、表格、条形、标签页、滑块�
 这是一个受 OpenAI [How we built Intelligent UI in ChatGPT](https://openai.com/index/how-we-built-intelligent-ui/)
 启发的独立实现，与 OpenAI 无关。
 
+[读介绍文章（含可交互演示）](https://aiphayuan.com/blog/intelligent-ui/index.html)。
+
 ## 它做什么
 
 - **Host 部分**（`index.js`）：注册一段 system prompt section（`intelligent-ui:format`，order 4000），

@@ -14,6 +14,8 @@ This is an independent implementation inspired by OpenAI's
 [How we built Intelligent UI in ChatGPT](https://openai.com/index/how-we-built-intelligent-ui/).
 It is not affiliated with OpenAI.
 
+[Read the launch article (中文, live demos)](https://aiphayuan.com/blog/intelligent-ui/index.html).
+
 ## What it does
 
 - **Host side** (`index.js`): registers one system-prompt section
