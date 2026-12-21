@@ -110,7 +110,8 @@ DEMOS['timeline'] = `{"type":"Timeline","items":[
   {"time":"v0.15","title":"JSX-lite 语法"},
   {"time":"v0.17","title":"Tabs / Accordion 结构糖"},
   {"time":"v0.18","title":"Sparkline / Timeline / Link"},
-  {"time":"v0.19","title":"a11y 扫尾"}
+  {"time":"v0.19","title":"a11y 扫尾"},
+  {"time":"v0.19.1","title":"npm 发布 · 收录 awesome-dsh-plugin"}
 ]}`
 
 DEMOS['button-action'] = `{"type":"Stack","gap":8,"children":[

@@ -27,7 +27,7 @@ const html = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>把 Intelligent UI 带进 DeepSeek Harness</title>
-<meta name="description" content="一个 intelligent-ui 代码块，就是一块能拖、能点、会变的界面。dsh-plugin-intelligent-ui v0.19.0。">
+<meta name="description" content="一个 intelligent-ui 代码块，就是一块能拖、能点、会变的界面。dsh-plugin-intelligent-ui v0.19.1。">
 <style>
   :root { color-scheme: light dark; }
   * { box-sizing: border-box; }
@@ -174,7 +174,7 @@ const html = `<!doctype html>
     <h1>把 Intelligent UI 带进<br>DeepSeek Harness</h1>
     <p class="deck">模型的回答，不该只有文字。一个 <code>intelligent-ui</code> 代码块，就是一块能拖、能点、会变的界面。</p>
     <div class="byline">
-      <span>2026-12-19</span><span>v0.19.0</span><span>29 个原语</span><span>221 个测试</span><span>MIT</span>
+      <span>2026-12-19</span><span>更新于 2026-12-22 · v0.19.1</span><span>29 个原语</span><span>221 个测试</span><span>MIT</span>
     </div>
   </div>
 </header>
@@ -369,11 +369,17 @@ const html = `<!doctype html>
 <section id="install">
   <p class="kicker">试试看</p>
   <h2>试一试</h2>
-  <pre class="code"># 在 DSH 的 Plugins 页面把这个目录作为本地 bundle 添加，或在终端：
+  <pre class="code"># 从 npm 安装（v0.19.1 起）：
+npm install @swizard/dsh-plugin-intelligent-ui
+dsh plugin add @swizard/dsh-plugin-intelligent-ui
+
+# 或者，在 DSH 的 Plugins 页面把这个目录作为本地 bundle 添加：
 plugin_manager action: install_bundle target: /absolute/path/to/dsh-plugin-intelligent-ui</pre>
-  <p>仓库：<a href="https://github.com/swizardlv/dsh-plugin-intelligent-ui">github.com/swizardlv/dsh-plugin-intelligent-ui</a> ·
-  最新版：<a href="https://github.com/swizardlv/dsh-plugin-intelligent-ui/releases/tag/v0.19.0">v0.19.0</a> ·
+  <p>npm：<a href="https://www.npmjs.com/package/@swizard/dsh-plugin-intelligent-ui">@swizard/dsh-plugin-intelligent-ui</a> ·
+  仓库：<a href="https://github.com/swizardlv/dsh-plugin-intelligent-ui">github.com/swizardlv/dsh-plugin-intelligent-ui</a> ·
+  最新版：<a href="https://github.com/swizardlv/dsh-plugin-intelligent-ui/releases/tag/v0.19.1">v0.19.1</a> ·
   要求 DSH <code>^0.3.0-rc.3</code>。</p>
+  <p>已收录于 <a href="https://github.com/awesome-dsh-plugin/awesome-dsh-plugin">awesome-dsh-plugin</a> 插件目录（<code>ui</code> 分类）—— 在 DSH 的插件市场（dsh-market）里搜索就能看到。</p>
   <p>源码：<code>client.js</code>（Client 部分）、<code>index.js</code>（Host 部分）、<code>src/</code>（schema、expr、jsx、compile、partial、sandbox）。</p>
 </section>
 
