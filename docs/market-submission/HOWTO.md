@@ -42,7 +42,7 @@ description:
    用户可在 **Plugins → Discover → Index sources** 加这个地址，Discover 标签页 / `plugin_market` 工具就能搜到。
 
 > 注意：dsh-market 只接受 curated 目录（awesome-dsh-plugin）里列出的安装源。
-> 还想在 npm 上「可安装」：本包 `"private": true` 会挡 `npm publish`，且 `@swizardlv/...` 这个 scope 尚未发布；
+> 还想在 npm 上「可安装」：本包 `"private": true` 会挡 `npm publish`，且 `@swizard/...` 这个 scope 尚未发布；
 > 另外 pnpm/dsh 在 24h 内不会自动选到新发布的版本（要写 `@0.4.0` 才装得到）。
 
 ## B. 自己发一个 format-1 Index（不用 PR）
@@ -56,7 +56,7 @@ DSH 的 Plugins → Discover → **Index sources** 接受任意 index URL（http
   "title": "Intelligent UI",
   "plugins": [
     {
-      "name": "@swizardlv/dsh-plugin-intelligent-ui",
+      "name": "@swizard/dsh-plugin-intelligent-ui",
       "title": { "en": "Intelligent UI blocks" },
       "description": { "en": "..." },
       "versions": [

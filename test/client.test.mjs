@@ -15,7 +15,7 @@ function loadClient() {
   const fn = new Function('window', clientSource)
   fn(window)
   assert.ok(def, 'client.js called window.__ModuleLoader__.load')
-  assert.equal(def.id, '@swizardlv/dsh-plugin-intelligent-ui')
+  assert.equal(def.id, '@swizard/dsh-plugin-intelligent-ui')
 
   class Component { constructor(props) { this.props = props } }
   Component.getDerivedStateFromError = undefined

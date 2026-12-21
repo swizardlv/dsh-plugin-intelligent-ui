@@ -246,7 +246,7 @@ You might need to use a local HTTP server (instead of file://): https://react.de
  * The block body is data only — this module never evaluates JavaScript.
  */
 window.__ModuleLoader__.load({
-  id: '@swizardlv/dsh-plugin-intelligent-ui',
+  id: '@swizard/dsh-plugin-intelligent-ui',
   factory(require) {
     const React = require('react')
     const h = React.createElement
@@ -2301,7 +2301,7 @@ window.__ModuleLoader__.load({
         ctx.slots.inject('conversation.chat.markdown.fence', () => ctx.slots.register({
           name: 'conversation.chat.markdown.fence',
           key: 'intelligent-ui',
-          id: '@swizardlv/dsh-plugin-intelligent-ui/blocks',
+          id: '@swizard/dsh-plugin-intelligent-ui/blocks',
         }, IntelligentUiFence))
       },
       // Exposed for unit tests only; not part of the plugin contract.

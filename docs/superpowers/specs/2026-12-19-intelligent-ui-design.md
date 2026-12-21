@@ -50,7 +50,7 @@ dsh-plugin-intelligent-ui/
 ```
 
 - `package.json`
-  - `name`: `@swizardlv/dsh-plugin-intelligent-ui`（npm 上 `dsh-plugin-intelligent-ui` 已被他人占位 0.0.1）
+  - `name`: `@swizard/dsh-plugin-intelligent-ui`（npm 上 `dsh-plugin-intelligent-ui` 已被他人占位 0.0.1）
   - `type: module`, `exports: { ".": "./index.js", "./client": "./client.js", "./locale/*.json", "./icon" }`
   - `dsh.engines.dsh: "^0.3.0-rc.3"`, `dsh.bundle.patch: "./cordis.patch.yml"`,
     `dsh.client: { platform: "web", immediately: true, inject: ["@deepseek-ai/dsh-client-ui-conversation"] }`
@@ -141,4 +141,4 @@ export function apply(ctx) {
 ## 6. 待定的名字
 
 - npm 包名：`dsh-plugin-intelligent-ui` 已被占（placeholder 0.0.1, 另一位维护者）。
-  计划用 scope `@swizardlv/dsh-plugin-intelligent-ui`，并在 README 注明。若要发布得 `npm login`。
+  计划用 scope `@swizard/dsh-plugin-intelligent-ui`，并在 README 注明。若要发布得 `npm login`。

@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to `@swizardlv/dsh-plugin-intelligent-ui`.
+All notable changes to `@swizard/dsh-plugin-intelligent-ui`.
 Release notes for each tag are also on GitHub Releases.
 
 ## v0.19.0 — 2026-12-19

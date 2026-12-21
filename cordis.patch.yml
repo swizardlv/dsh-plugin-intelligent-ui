@@ -3,5 +3,5 @@
 # conversation.chat.markdown.fence layer).
 - insert:
     - id: dsh-intelligent-ui
-      name: '@swizardlv/dsh-plugin-intelligent-ui'
+      name: '@swizard/dsh-plugin-intelligent-ui'
       config: {}

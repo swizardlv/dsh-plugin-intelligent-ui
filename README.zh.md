@@ -91,7 +91,7 @@ plugin_manager action: install_bundle target: /absolute/path/to/dsh-plugin-intel
 
 要求 DSH `^0.3.0-rc.3`（`dsh.engines.dsh`）。
 
-> npm 上 `dsh-plugin-intelligent-ui` 已被一个无关的占位包占用，所以本包用 `@swizardlv/dsh-plugin-intelligent-ui`。
+> npm 上 `dsh-plugin-intelligent-ui` 已被一个无关的占位包占用，所以本包用 `@swizard/dsh-plugin-intelligent-ui`。
 
 ## 开发
 
