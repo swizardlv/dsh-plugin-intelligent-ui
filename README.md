@@ -104,8 +104,9 @@ plugin_manager action: install_bundle target: /absolute/path/to/dsh-plugin-intel
 
 Requires DSH `^0.3.0-rc.3` (`dsh.engines.dsh`).
 
-> The npm name `dsh-plugin-intelligent-ui` is taken by an unrelated placeholder,
-> so this package is published as `@swizard/dsh-plugin-intelligent-ui`.
+On npm: [`@swizard/dsh-plugin-intelligent-ui`](https://www.npmjs.com/package/@swizard/dsh-plugin-intelligent-ui)
+— `npm install @swizard/dsh-plugin-intelligent-ui` (or `dsh plugin add @swizard/dsh-plugin-intelligent-ui`).
+The unscoped npm name `dsh-plugin-intelligent-ui` is taken by an unrelated placeholder, hence the scope.
 
 ## Development
 
