@@ -11,7 +11,7 @@ React 组件——堆叠布局、数值、表格、条形、标签页、滑块�
 这是一个受 OpenAI [How we built Intelligent UI in ChatGPT](https://openai.com/index/how-we-built-intelligent-ui/)
 启发的独立实现，与 OpenAI 无关。
 
-[读介绍文章（含可交互演示）](https://aiphayuan.com/blog/intelligent-ui/index.html)。
+[读介绍文章（中文，含可交互演示）](https://aiphayuan.com/blog/intelligent-ui/index.html)。
 
 ## 它做什么
 
@@ -83,17 +83,30 @@ prompt section 会被组装进系统提示词（`agent/pre-step` 时重建），
 
 ## 安装
 
-在 Plugins 页面把这个目录作为本地 bundle 添加，或者：
+**DSH Desktop** —— 打开 **插件 → 添加插件 → 安装第三方插件**，填 npm 包
+`@swizard/dsh-plugin-intelligent-ui`（支持 npm 包、Git 仓库和本地目录）。
+也可以在插件市场（`dsh-market`，插件 → 插件市场）里搜到：已收录于
+[awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) 的 `ui` 分类。
+
+**DSH CLI** —— 官方 `dsh plugin` 命令，指定你的 profile：
+
+```sh
+dsh plugin --profile <profile> add @swizard/dsh-plugin-intelligent-ui
+```
+
+`<profile>` 是你运行的 profile（例如 `web`）；Desktop 的 profile 用应用内的插件页管理。
+
+**npm** —— `npm install @swizard/dsh-plugin-intelligent-ui`
+（[`@swizard/dsh-plugin-intelligent-ui`](https://www.npmjs.com/package/@swizard/dsh-plugin-intelligent-ui)）。
+不带 scope 的 `dsh-plugin-intelligent-ui` 已被无关占位包占用，所以加了 scope。
+
+**本地源码**（开发）—— 在 Plugins 页面把这个目录作为本地 bundle 添加，或者：
 
 ```
 plugin_manager action: install_bundle target: /absolute/path/to/dsh-plugin-intelligent-ui
 ```
 
 要求 DSH `^0.3.0-rc.3`（`dsh.engines.dsh`）。
-
-npm 上已发布：[`@swizard/dsh-plugin-intelligent-ui`](https://www.npmjs.com/package/@swizard/dsh-plugin-intelligent-ui)
-—— `npm install @swizard/dsh-plugin-intelligent-ui`（或 `dsh plugin add @swizard/dsh-plugin-intelligent-ui`）。
-不带 scope 的 `dsh-plugin-intelligent-ui` 已被无关占位包占用，所以加了 scope。
 
 ## 开发
 

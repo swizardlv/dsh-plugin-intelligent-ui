@@ -14,7 +14,7 @@ This is an independent implementation inspired by OpenAI's
 [How we built Intelligent UI in ChatGPT](https://openai.com/index/how-we-built-intelligent-ui/).
 It is not affiliated with OpenAI.
 
-[Read the launch article (中文, live demos)](https://aiphayuan.com/blog/intelligent-ui/index.html).
+[Read the launch article (English, live demos)](https://aiphayuan.com/blog/intelligent-ui/en/index.html).
 
 ## What it does
 
@@ -96,17 +96,30 @@ before sending it.
 
 ## Install
 
-From the Plugins page, add this directory as a local bundle, or:
+**DSH Desktop** — open **Plugins → Add plugin → Install third-party plugin** and enter the npm package
+`@swizard/dsh-plugin-intelligent-ui` (the dialog accepts npm packages, git repos and local directories).
+Or find it in the plugin marketplace (`dsh-market`, Plugins → Marketplace): the plugin is listed in
+[awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin) under `ui`.
+
+**DSH CLI** — the official `dsh plugin` command, pointed at your profile:
+
+```sh
+dsh plugin --profile <profile> add @swizard/dsh-plugin-intelligent-ui
+```
+
+`<profile>` is the profile you run (e.g. `web`); Desktop profiles are managed by the app's Plugins page.
+
+**npm** — `npm install @swizard/dsh-plugin-intelligent-ui`
+([`@swizard/dsh-plugin-intelligent-ui`](https://www.npmjs.com/package/@swizard/dsh-plugin-intelligent-ui)).
+The unscoped npm name `dsh-plugin-intelligent-ui` is taken by an unrelated placeholder, hence the scope.
+
+**From a local checkout** (development) — in the Plugins page add this directory as a local bundle, or:
 
 ```
 plugin_manager action: install_bundle target: /absolute/path/to/dsh-plugin-intelligent-ui
 ```
 
 Requires DSH `^0.3.0-rc.3` (`dsh.engines.dsh`).
-
-On npm: [`@swizard/dsh-plugin-intelligent-ui`](https://www.npmjs.com/package/@swizard/dsh-plugin-intelligent-ui)
-— `npm install @swizard/dsh-plugin-intelligent-ui` (or `dsh plugin add @swizard/dsh-plugin-intelligent-ui`).
-The unscoped npm name `dsh-plugin-intelligent-ui` is taken by an unrelated placeholder, hence the scope.
 
 ## Development
 
