@@ -3,6 +3,10 @@
   "version": "0.19.0",
   "description": "Intelligent UI answer format for DeepSeek Harness: an intelligent-ui fenced block renders as an interactive React component tree.",
   "license": "MIT",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
   "type": "module",
   "author": "Swizard <swizardlv@gmail.com>",
   "keywords": [
