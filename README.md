@@ -124,7 +124,7 @@ Requires DSH `^0.3.0-rc.3` (`dsh.engines.dsh`).
 ## Development
 
 ```
-npm test     # node --test — 221 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart, inputs-security, perf, compile, design, bridge, expr2, jsx, each-state, jsx-sugar, primitives2, a11y
+npm test     # node --test — 233 tests: schema, parity, SSR, host + tool, storage, partial, action, expr, chart, inputs-security, perf, compile, design, bridge, expr2, jsx, each-state, jsx-sugar, primitives2, a11y, stale
 npm run check  # syntax check + tests
 ```
 
@@ -135,6 +135,15 @@ MIT — see [LICENSE](LICENSE).
 ## Release notes
 
 Version history, newest first. Each version has a detail section in the [CHANGELOG](CHANGELOG.md).
+
+### v0.20 — stale named values
+
+- When the model changes a named control's options / range while the user's value is
+  no longer valid, the value is kept and the control shows an aria-live note
+  (`aria-invalid` + `aria-describedby`) asking to choose again — never a silent reset.
+- Select shows a `Please choose…` placeholder; moving the slider / choosing a tab clears it.
+- React keys use node identity (`__key|index`), so an inserted sibling no longer
+  inherits an unnamed control's state.
 
 ### v0.19.1 — npm metadata
 

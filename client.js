@@ -1090,6 +1090,7 @@ window.__ModuleLoader__.load({
 .iui-bar-track { flex: 1; height: 8px; border-radius: 999px; background: var(--dsw-alias-bg-layer-2); overflow: hidden; }
 .iui-bar-fill { height: 100%; border-radius: 999px; background: var(--dsw-alias-link); }
 .iui-num { font-variant-numeric: tabular-nums; }
+.iui-stale { font-size: 12px; line-height: 1.5; color: var(--dsw-alias-state-warn-primary); margin: 2px 0 6px; }
 .iui-label { color: var(--dsw-alias-label-secondary); }
 .iui-field { display: flex; gap: 8px; align-items: center; font-size: 13px; }
 .iui-input { font-family: var(--dsw-font-family); font-size: 13px; padding: 5px 9px; border-radius: var(--dsw-radius-md); border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); min-width: 8em; }
@@ -1148,7 +1149,7 @@ window.__ModuleLoader__.load({
     /** Render a `children` array: each child through renderNode. */
     function kids(node, render) {
       const list = Array.isArray(node.children) ? node.children : []
-      return list.map((c, i) => h(React.Fragment, { key: i }, render(c)))
+      return list.map((c, i) => h(React.Fragment, { key: (typeof c.__key === 'string' ? c.__key : '') + '|' + i }, render(c)))
     }
 
     function Stack({ node, render }) {
@@ -1218,6 +1219,52 @@ window.__ModuleLoader__.load({
      * value into the block scope (so `{{ name }}`, `when` and `Each` can read
      * it); an unnamed node keeps the per-node cached state as before.
      */
+    /* ------------------------------------------------------------------ *
+     *  v0.20 — stale named values: when the model rewrites a control's    *
+     *  option set (Select options, Tabs list) or a Slider's range while   *
+     *  the user's value is already set and the value is no longer valid,  *
+     *  keep the stored value (never silently coerce it) and flag it: the  *
+     *  control renders an aria-live note asking the user to choose again  *
+     *  (aria-invalid + aria-describedby). Choosing a valid value clears   *
+     *  the flag.                                                          *
+     * ------------------------------------------------------------------ */
+
+    /** A Select's option list, normalised to {label, value} strings. */
+    function selectOptionsOf(node) {
+      const raw = Array.isArray(node.options) ? node.options : []
+      return raw.map((o) => isObject(o)
+        ? { label: toText(o.label !== undefined ? o.label : o.value), value: toText(o.value !== undefined ? o.value : o.label) }
+        : { label: toText(o), value: toText(o) })
+    }
+
+    /** Is a stored named value no longer valid for this node's current definition? */
+    function staleNamedValue(node, value) {
+      if (value === undefined) return false
+      if (node.type === 'Slider') {
+        const min = num(node.min, 0), max = num(node.max, 100)
+        return !(typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max)
+      }
+      if (node.type === 'Select') {
+        return !selectOptionsOf(node).some((o) => o.value === String(value))
+      }
+      if (node.type === 'Tabs') {
+        const n = Array.isArray(node.tabs) ? node.tabs.length : 0
+        return !(typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < n)
+      }
+      return false
+    }
+
+    /** The aria-live note for a stale value. */
+    function staleNamedMessage(node, value) {
+      if (node.type === 'Slider') {
+        const min = num(node.min, 0), max = num(node.max, 100)
+        return 'Range changed — ' + String(value) + ' is outside ' + min + '–' + max + '. Please choose again.'
+      }
+      if (node.type === 'Select') return 'Options changed — "' + String(value) + '" is no longer available. Please choose again.'
+      if (node.type === 'Tabs') return 'Tabs changed — please choose again.'
+      return ''
+    }
+
     function useNamedOrCachedState(node, fallback) {
       const block = useContext(BlockContext)
       const named = useContext(NamedContext)
@@ -1227,21 +1274,27 @@ window.__ModuleLoader__.load({
       const name = typeof node.name === 'string' ? node.name : ''
       if (name && named && IDENT_RE.test(name) && !DANGEROUS_KEYS.has(name)) {
         const v = named.get(name)
-        return [v === undefined ? fallback : v, (x) => named.set(name, x)]
+        if (v === undefined) return [fallback, (x) => named.set(name, x), false]
+        return [v, (x) => named.set(name, x), staleNamedValue(node, v)]
       }
-      return [cached, setCached]
+      return [cached, setCached, false]
     }
 
     function Slider({ node }) {
-      const [value, setValue] = useNamedOrCachedState(node, num(node.value, 0))
+      const [value, setValue, stale] = useNamedOrCachedState(node, num(node.value, 0))
       const label = toText(node.label)
       const step = num(node.step, 1) > 0 ? num(node.step, 1) : 1
-      return h('label', { className: 'iui-slider' },
-        label ? h('span', { className: 'iui-label' }, label) : null,
-        h('input', { type: 'range', min: num(node.min, 0), max: num(node.max, 100), step, value,
-          'aria-label': label || 'value', 'aria-valuetext': String(value),
-          onChange: (e) => setValue(Number(e.target.value)) }),
-        h('span', { className: 'iui-num', style: { minWidth: '2.5em' }, 'aria-hidden': true }, String(value)))
+      const noteId = useId()
+      return h(React.Fragment, null,
+        h('label', { className: 'iui-slider' },
+          label ? h('span', { className: 'iui-label' }, label) : null,
+          h('input', { type: 'range', min: num(node.min, 0), max: num(node.max, 100), step, value,
+            'aria-label': label || 'value', 'aria-valuetext': String(value),
+            'aria-invalid': stale ? true : undefined,
+            'aria-describedby': stale ? noteId : undefined,
+            onChange: (e) => setValue(Number(e.target.value)) }),
+          h('span', { className: 'iui-num', style: { minWidth: '2.5em' }, 'aria-hidden': true }, String(value))),
+        stale ? h('div', { id: noteId, role: 'status', className: 'iui-stale' }, staleNamedMessage(node, value)) : null)
     }
     function Toggle({ node }) {
       const [on, setOn] = useNamedOrCachedState(node, Boolean(node.value))
@@ -1267,37 +1320,46 @@ window.__ModuleLoader__.load({
 
     /** v0.9 — a dropdown: options are strings or {label, value}; the chosen value binds to `name`. */
     function Select({ node }) {
-      const raw = Array.isArray(node.options) ? node.options : []
-      const options = raw.map((o) => isObject(o)
-        ? { label: toText(o.label !== undefined ? o.label : o.value), value: toText(o.value !== undefined ? o.value : o.label) }
-        : { label: toText(o), value: toText(o) })
+      const options = selectOptionsOf(node)
       const fallback = node.value !== undefined ? toText(node.value) : (options[0] ? options[0].value : '')
-      const [value, setValue] = useNamedOrCachedState(node, fallback)
+      const [value, setValue, stale] = useNamedOrCachedState(node, fallback)
       const label = toText(node.label)
       const selectId = useId()
-      return h('label', { htmlFor: selectId, className: 'iui-field' },
-        label ? h('span', { className: 'iui-label' }, label) : null,
-        h('select', {
-          id: selectId, className: 'iui-select',
-          value: value === undefined || value === null ? '' : String(value),
-          'aria-label': label || 'select',
-          onChange: (e) => setValue(e.target.value),
-        }, options.map((o, i) => h('option', { key: i, value: o.value }, o.label))))
+      const noteId = useId()
+      /* v0.20 — a stale choice is kept in the scope, but the select shows a
+       * placeholder instead of pretending the first option was chosen. */
+      const shown = stale ? '' : (value === undefined || value === null ? '' : String(value))
+      return h(React.Fragment, null,
+        h('label', { htmlFor: selectId, className: 'iui-field' },
+          label ? h('span', { className: 'iui-label' }, label) : null,
+          h('select', {
+            id: selectId, className: 'iui-select',
+            value: shown,
+            'aria-label': label || 'select',
+            'aria-invalid': stale ? true : undefined,
+            'aria-describedby': stale ? noteId : undefined,
+            onChange: (e) => setValue(e.target.value),
+          }, stale ? h('option', { value: '', disabled: true }, 'Please choose…') : null,
+            options.map((o, i) => h('option', { key: i, value: o.value }, o.label)))),
+        stale ? h('div', { id: noteId, role: 'status', className: 'iui-stale' }, staleNamedMessage(node, value)) : null)
     }
 
     function Tabs({ node, render }) {
       const tabs = (Array.isArray(node.tabs) ? node.tabs : []).filter(isObject)
-      const [i, setI] = useNamedOrCachedState(node, 0)
+      const [i, setI, stale] = useNamedOrCachedState(node, 0)
       const selected = Math.min(i, Math.max(0, tabs.length - 1))
       const cur = tabs[selected]
       const baseId = useId()
+      const noteId = useId()
       if (tabs.length === 0) return null
       const tabId = (j) => baseId + '-tab-' + j
       const panelId = baseId + '-panel'
       return h('div', null,
-        h('div', { role: 'tablist', 'aria-label': toText(node.label) || 'tabs', className: 'iui-tabs-list' },
+        h('div', { role: 'tablist', 'aria-label': toText(node.label) || 'tabs', className: 'iui-tabs-list',
+            'aria-describedby': stale ? noteId : undefined },
           tabs.map((t, j) => h('button', { key: j, id: tabId(j), type: 'button', role: 'tab', className: 'iui-tab',
             'aria-selected': j === selected, 'aria-controls': panelId, tabIndex: j === selected ? 0 : -1,
+            'aria-invalid': stale ? true : undefined,
             onClick: () => setI(j),
             onKeyDown: (e) => {
               if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'Home' && e.key !== 'End') return
@@ -1308,7 +1370,8 @@ window.__ModuleLoader__.load({
               if (el && el.focus) el.focus()
             } }, toText(t.label)))),
         cur ? h('div', { role: 'tabpanel', id: panelId, 'aria-labelledby': tabId(selected) },
-          (Array.isArray(cur.children) ? cur.children : []).map((c, k) => h(React.Fragment, { key: k }, render(c)))) : null)
+          (Array.isArray(cur.children) ? cur.children : []).map((c, k) => h(React.Fragment, { key: (typeof c.__key === 'string' ? c.__key : '') + '|' + k }, render(c)))) : null,
+        stale ? h('div', { id: noteId, role: 'status', className: 'iui-stale' }, staleNamedMessage(node, i)) : null)
     }
     /**
      * v0.6 — run one validated Button action.
@@ -1528,7 +1591,7 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'iui-stack', style: { gap: '4px' } },
         items.map((it, i) => h('details', { key: i, className: 'iui-details' },
           h('summary', null, toText(it.title)),
-          (Array.isArray(it.children) ? it.children : []).map((c, k) => h(React.Fragment, { key: k }, render(c))))))
+          (Array.isArray(it.children) ? it.children : []).map((c, k) => h(React.Fragment, { key: (typeof c.__key === 'string' ? c.__key : '') + '|' + k }, render(c))))))
     }
     function Image({ node }) {
       return h('img', { src: node.src, alt: toText(node.alt), loading: 'lazy', className: 'iui-img',
@@ -2059,7 +2122,7 @@ window.__ModuleLoader__.load({
                   title ? h('div', { style: { fontSize: '12px', color: C.dim, marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' } },
                     h('span', { style: { fontSize: '10px', letterSpacing: '.04em', textTransform: 'uppercase', border: '1px solid ' + C.line, borderRadius: '4px', padding: '0 4px', color: C.dim } }, 'intelligent-ui'),
                     h('span', null, title)) : null,
-                  bound.length === 1 ? renderNode(bound[0]) : bound.map((n, i) => h(React.Fragment, { key: i }, renderNode(n)))))))))
+                  bound.length === 1 ? renderNode(bound[0]) : bound.map((n, i) => h(React.Fragment, { key: (typeof n.__key === 'string' ? n.__key : '') + '|' + i }, renderNode(n)))))))))
     }
 
     return {
@@ -2073,7 +2136,7 @@ window.__ModuleLoader__.load({
         }, IntelligentUiFence))
       },
       // Exposed for unit tests only; not part of the plugin contract.
-      __test: { parseTree, parsePartialTree, tryClosePrefix, blockIdOf, validateTree, LIMITS, TYPES, metaTitle, stateCache, blockHash, hashText, cacheGet, cacheSet, buildSandboxDocument, escapeScript, validateSavedState, readSessionState, readPersisted, writePersisted, LS_PREFIX, LS_MAX_KEYS, runButtonAction, ActionsContext, setClientRuntime: (v) => { clientRuntime = v },
+      __test: { parseTree, parsePartialTree, tryClosePrefix, blockIdOf, validateTree, LIMITS, TYPES, metaTitle, stateCache, blockHash, hashText, cacheGet, cacheSet, buildSandboxDocument, selectOptionsOf, staleNamedValue, staleNamedMessage, escapeScript, validateSavedState, readSessionState, readPersisted, writePersisted, LS_PREFIX, LS_MAX_KEYS, runButtonAction, ActionsContext, setClientRuntime: (v) => { clientRuntime = v },
         tokenizeExpr, parseExpr, evaluateAst, evalExpr, interpolate, templateProblem, exprProblem, collectStaticVars, bindNodes, bindNode, NamedContext, readNamed, nodeKey,
         prefetchImages, prefetchedImages, getPartialFail: () => lastPartialFail, resetPartialFail: () => { lastPartialFail = null },
         IUI_CSS, StyleLayer, buildHtmlDocument, HTML_BASE_CSS, HTML_HEIGHT, applyButtonSet,

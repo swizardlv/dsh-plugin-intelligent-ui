@@ -111,7 +111,7 @@ plugin_manager action: install_bundle target: /absolute/path/to/dsh-plugin-intel
 ## 开发
 
 ```
-npm test       # node --test — 221 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart、inputs-security、perf、compile、design、bridge、expr2、jsx、each-state、jsx-sugar、primitives2、a11y
+npm test       # node --test — 233 个测试：schema、parity、SSR、host + 工具、storage、partial、action、expr、chart、inputs-security、perf、compile、design、bridge、expr2、jsx、each-state、jsx-sugar、primitives2、a11y、stale
 npm run check  # 语法检查 + 测试
 ```
 
@@ -122,6 +122,13 @@ MIT —— 见 [LICENSE](LICENSE)。
 ## 版本历史
 
 版本历史（最新的在前）。每个版本的详细说明见 [CHANGELOG](CHANGELOG.md)。
+
+### v0.20 —— stale named values（选项改了，值失效时）
+
+- 模型改了带 name 控件的选项 / 范围，而用户的值不再合法时：值保留（不悄悄替换），
+  控件加 aria-invalid + aria-describedby + role="status" 的提示，请用户重选
+- Select 显示 `Please choose…` 占位；拖动滑块 / 点 tab 后提示消失
+- React key 改用节点身份（`__key|index`），插入兄弟节点不会再继承未命名控件的旧状态
 
 ### v0.19.1 —— npm 元数据
 

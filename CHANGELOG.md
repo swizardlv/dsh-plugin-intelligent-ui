@@ -3,6 +3,29 @@
 All notable changes to `@swizard/dsh-plugin-intelligent-ui`.
 Release notes for each tag are also on GitHub Releases.
 
+## v0.20.0 — 2026-12-23
+
+**Stale named values — keep the user's input, ask again when it stops being valid.**
+
+- When the model rewrites a named control's option set (Select `options`, Tabs list)
+  or a Slider's `min`/`max` while the user has already chosen a value that is no
+  longer valid, the value is **kept** in the named scope (never silently coerced)
+  and the control is flagged: `aria-invalid`, `aria-describedby` and a `role="status"`
+  (`aria-live`) note — `Range changed — 12 is outside 1–6. Please choose again.` /
+  `Options changed — "B" is no longer available. Please choose again.` /
+  `Tabs changed — please choose again.`
+- A stale Select renders a disabled `Please choose…` placeholder instead of pretending
+  the first option was selected; choosing any valid option (or moving the slider /
+  clicking a tab) clears the flag.
+- `useNamedOrCachedState` now returns `[value, setValue, stale]`; new helpers
+  `selectOptionsOf`, `staleNamedValue`, `staleNamedMessage`.
+- React keys for rendered children now use node identity (`__key|index`) instead of a
+  bare index — inserting a sibling no longer lends the old state of an unnamed control
+  to the new one (named values were never positional).
+- CSS: `.iui-stale`.
+- Tests: 233 total (adds `test/stale.test.mjs`).
+- Design: `docs/superpowers/specs/2026-12-23-intelligent-ui-v0.20-design.md`.
+
 ## v0.19.1 — 2026-12-21
 
 **npm metadata.** Adds `repository`, `homepage`, `bugs` (the GitHub repo / the launch
